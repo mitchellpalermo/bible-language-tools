@@ -16,6 +16,7 @@ import {
   customDecks as customDecksTable,
   focusPassages as focusPassagesTable,
   ladderProgress as ladderProgressTable,
+  readerSettings as readerSettingsTable,
   srsCards as srsCardsTable,
   studyStats as studyStatsTable,
   syncState as syncStateTable,
@@ -30,11 +31,13 @@ import {
 } from '@tools/shared/custom-decks';
 import { type FocusPassage, mergeFocusPassages, parsePassage } from '@tools/shared/focus-passages';
 import type { LadderProgress } from '@tools/shared/ladder';
+import { mergeReaderSettings, syncableReaderSettings } from '@tools/shared/reader-settings';
 import { emptyStudyStreak, type StudyStreakData } from '@tools/shared/study-streak';
 import { and, desc, eq, notInArray, sql } from 'drizzle-orm';
 import type { BaseSQLiteDatabase } from 'drizzle-orm/sqlite-core';
 import type { SRSCard, StudyStats } from '../data/srs';
 import { LANGUAGE } from './db';
+import { type ReaderPrefs, readerSettings } from './reader-settings';
 import { mergeProgress } from './sync-merge';
 import type { ProgressPayload } from './sync-types';
 
@@ -140,6 +143,7 @@ export async function getProgress(db: ProgressDb, userId: string): Promise<Progr
   // deck deleted. Rows that do not parse are skipped rather than failing a sync.
   const customDecks = await readCustomDecks(db, userId);
   const focusPassages = await readFocusPassages(db, userId);
+  const readerSettings = await readReaderSettings(db, userId);
 
   return {
     srsStore,
@@ -148,8 +152,30 @@ export async function getProgress(db: ProgressDb, userId: string): Promise<Progr
     ladderProgress,
     customDecks,
     focusPassages,
+    ...(readerSettings ? { readerSettings } : {}),
     syncedAt: state.syncedAt,
   };
+}
+
+/**
+ * The user's Hebrew reader settings (#290), or undefined if none were ever
+ * sent. A row that no longer parses is read as none rather than failing a sync.
+ * Scoped by language: greek.tools keeps its own row in the same table.
+ */
+async function readReaderSettings(
+  db: ProgressDb,
+  userId: string,
+): Promise<ReaderPrefs | undefined> {
+  const [row] = await db
+    .select()
+    .from(readerSettingsTable)
+    .where(and(eq(readerSettingsTable.userId, userId), eq(readerSettingsTable.language, LANGUAGE)));
+  if (!row) return undefined;
+  try {
+    return readerSettings.parse(JSON.parse(row.settings)) ?? undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Every deck stored for the user, tombstones included. Rows that are not decks are skipped. */
@@ -246,7 +272,13 @@ export async function putProgress(
   userId: string,
   payload: Pick<
     ProgressPayload,
-    'srsStore' | 'studyStats' | 'studyStreak' | 'ladderProgress' | 'customDecks' | 'focusPassages'
+    | 'srsStore'
+    | 'studyStats'
+    | 'studyStreak'
+    | 'ladderProgress'
+    | 'customDecks'
+    | 'focusPassages'
+    | 'readerSettings'
   >,
 ): Promise<string> {
   const syncedAt = new Date().toISOString();
@@ -273,6 +305,13 @@ export async function putProgress(
     payload.focusPassages ?? [],
   );
   const passageRows = passages.map((passage) => rowFromPassage(userLang, passage));
+  // Reader settings the same way: against their own row, which outlives the
+  // reset. Written only once there is something to keep (a stamped choice or a
+  // notice seen), so an account never holds an unstamped copy of the defaults.
+  const settings = syncableReaderSettings(
+    mergeReaderSettings(await readReaderSettings(db, userId), payload.readerSettings) ??
+      readerSettings.defaults,
+  );
 
   const cardRows = Object.entries(merged.srsStore).map(([wordKey, card]) => ({
     ...userLang,
@@ -312,6 +351,23 @@ export async function putProgress(
       .delete(focusPassagesTable)
       .where(and(eq(focusPassagesTable.userId, userId), eq(focusPassagesTable.language, LANGUAGE))),
     ...chunk(passageRows, PASSAGE_CHUNK).map((rows) => db.insert(focusPassagesTable).values(rows)),
+    ...(settings
+      ? [
+          db
+            .delete(readerSettingsTable)
+            .where(
+              and(
+                eq(readerSettingsTable.userId, userId),
+                eq(readerSettingsTable.language, LANGUAGE),
+              ),
+            ),
+          db.insert(readerSettingsTable).values({
+            ...userLang,
+            settings: JSON.stringify(settings),
+            updatedAt: settings.updatedAt ?? '',
+          }),
+        ]
+      : []),
     db
       .delete(syncStateTable)
       .where(and(eq(syncStateTable.userId, userId), eq(syncStateTable.language, LANGUAGE))),
@@ -328,8 +384,9 @@ export async function putProgress(
  * included — a merge cannot express a deletion, so anything left here would
  * come back on the next pull. The reset then pushes back what it keeps.
  *
- * Custom decks and focus passages are NOT deleted: they are the student's own
- * work, not progress, and the account page says the reset keeps them.
+ * Custom decks, focus passages and reader settings are NOT deleted: they are
+ * the student's own work or choices, not progress, and the account page says
+ * the reset keeps them.
  */
 export async function deleteProgress(db: ProgressDb, userId: string): Promise<void> {
   await runAtomic(db, [

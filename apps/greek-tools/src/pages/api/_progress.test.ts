@@ -175,6 +175,41 @@ describe('/api/progress', () => {
       expect(response.status).toBe(400);
     });
 
+    it.each([
+      ['are not an object', 'on'],
+      ['have a non-boolean switch', { popupParsing: 'no' }],
+      ['have a non-string stamp', { updatedAt: 3 }],
+      ['have notices that are not an object', { notices: ['settings-moved'] }],
+    ])('rejects reader settings that %s', async (_label, readerSettings) => {
+      const response = await PUT(
+        makeContext({ body: JSON.stringify({ ...validPayload, readerSettings }) }),
+      );
+      expect(response.status).toBe(400);
+    });
+
+    it('stores reader settings, parsed, and keeps them through DELETE', async () => {
+      const readerSettings = {
+        glosses: true,
+        popupFrequency: false,
+        updatedAt: '2026-11-28T00:00:00.000Z',
+        unknown: true,
+      };
+      await PUT(makeContext({ body: JSON.stringify({ ...validPayload, readerSettings }) }));
+      const read = async () =>
+        ((await (await GET(makeContext())).json()) as { data: { readerSettings?: unknown } }).data;
+      const { unknown: _drop, ...parsed } = readerSettings;
+      expect((await read()).readerSettings).toEqual({
+        popupParsing: true,
+        popupGloss: true,
+        ...parsed,
+      });
+
+      await DELETE(makeContext());
+      // The reset pushes back what it keeps; the settings were never erased.
+      await PUT(makeContext({ body: JSON.stringify(validPayload) }));
+      expect((await read()).readerSettings).toMatchObject({ glosses: true, popupFrequency: false });
+    });
+
     it('accepts a payload with no ladder, from a page that predates it', async () => {
       const { ladderProgress: _ladder, ...old } = validPayload;
       const response = await PUT(makeContext({ body: JSON.stringify(old) }));

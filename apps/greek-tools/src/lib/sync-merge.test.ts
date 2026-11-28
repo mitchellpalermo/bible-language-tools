@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CustomDeck } from '../data/customDecks';
 import type { FocusPassage, ParseHistory } from '../data/focusPassages';
 import type { SRSCard, StudyStats } from '../data/srs';
+import { readerSettings } from './reader-settings';
 import {
   mergeCustomDecks,
   mergeFocusPassages,
@@ -290,5 +291,25 @@ describe('the paradigm ladder in mergeProgress (#199)', () => {
 
   it('is the shared rule, re-exported', () => {
     expect(mergeLadderProgress({ a: 1 }, { a: 3 })).toEqual({ a: 3 });
+  });
+});
+
+describe('reader settings in mergeProgress (#290)', () => {
+  const base = {
+    srsStore: {},
+    studyStats: makeStats(),
+    customDecks: [],
+    focusPassages: [],
+    parseHistory: {},
+  };
+
+  it('keeps the later edit, symmetrically, and treats none as none', () => {
+    const older = { ...readerSettings.defaults, glosses: true, updatedAt: '2026-11-01T00:00:00Z' };
+    const newer = { ...readerSettings.defaults, popupGloss: false, updatedAt: '2026-11-02T00:00Z' };
+    const a = { ...base, readerSettings: older };
+    const b = { ...base, readerSettings: newer };
+    expect(mergeProgress(a, b).readerSettings).toEqual(newer);
+    expect(mergeProgress(b, a).readerSettings).toEqual(newer);
+    expect(mergeProgress(base, base).readerSettings).toBeUndefined();
   });
 });

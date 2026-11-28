@@ -27,6 +27,7 @@ export const KEEPS = [
   'focus passages',
   'parse history',
   'paradigm ladder rungs',
+  'reader settings',
 ] as const;
 
 /** Empty this browser's SRS store. Throws if storage cannot be written. */

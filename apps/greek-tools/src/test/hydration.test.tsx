@@ -11,6 +11,7 @@
  * page fails the suite until it has a case here.
  */
 
+import ReaderSettingsPanel from '@tools/shared/components/ReaderSettingsPanel';
 import { emptyStats, localDateStr, normalizeKey } from '@tools/shared/srs';
 import { hydrationErrors } from '@tools/shared/test/hydration';
 import type { ReactElement } from 'react';
@@ -40,9 +41,11 @@ import { DEFAULT_SELECTION, saveSelection } from '../lib/deck-selection';
 import { saveFlashcardSettings } from '../lib/flashcard-settings';
 import { saveLadderProgress } from '../lib/paradigm-ladder';
 import { saveQuizSettings } from '../lib/quiz-settings';
+import { type ReaderSettingKey, readerSettings } from '../lib/reader-settings';
 import { saveStudyStreak } from '../lib/study-streak';
 import { setLastSyncedAt } from '../lib/sync-manager';
 import { saveBudget } from '../lib/today';
+import { useGreekReaderSettings } from '../lib/use-reader-settings';
 
 vi.mock('posthog-js', () => ({
   default: { capture: vi.fn(), captureException: vi.fn() },
@@ -64,6 +67,14 @@ function seedReturningStudent() {
 
   saveQuizSettings({ accentStrict: true, density: 'hard' });
   saveFlashcardSettings({ showPartOfSpeech: true, showVerse: false });
+  // The gloss line on and the popup's parse off, so the reader's text and its
+  // settings panel both differ from the server's defaults (#290).
+  readerSettings.save({
+    ...readerSettings.defaults,
+    glosses: true,
+    popupParsing: false,
+    updatedAt: '2026-11-28T00:00:00.000Z',
+  });
   // Textbook chapter decks (#228): a stored textbook and chapters. Flashcards
   // reads them through `useStoredState`, so its first render deals none of them.
   saveSelection({ ...DEFAULT_SELECTION, deck: 'beginning-with-nt-greek', chapters: [1, 2] });
@@ -140,6 +151,34 @@ afterEach(() => {
 describe('hydration for a returning student', () => {
   it.each(Object.keys(ISLANDS))('%s matches its server HTML', async (name) => {
     expect(await hydrationErrors(ISLANDS[name](), { seed: seedReturningStudent })).toEqual([]);
+  });
+});
+
+// The reader's own case renders the panel closed. Open, it draws a switch per
+// setting, and the seed turns two of them away from the defaults (#290).
+function OpenReaderSettings() {
+  const { settings, toggle } = useGreekReaderSettings();
+  return (
+    <ReaderSettingsPanel
+      groups={[
+        { title: 'Text', items: [{ key: 'glosses', label: 'Gloss line', on: settings.glosses }] },
+        {
+          title: 'Word popup',
+          items: [{ key: 'popupParsing', label: 'Parsing', on: settings.popupParsing }],
+        },
+      ]}
+      onToggle={(key) => toggle(key as ReaderSettingKey)}
+      accent="var(--color-primary, #1D4ED8)"
+      defaultOpen
+    />
+  );
+}
+
+describe('hydration with the reader settings open', () => {
+  it('matches its server HTML', async () => {
+    expect(await hydrationErrors(<OpenReaderSettings />, { seed: seedReturningStudent })).toEqual(
+      [],
+    );
   });
 });
 

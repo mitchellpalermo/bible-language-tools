@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SRSCard, StudyStats } from '../data/srs';
+import { readerSettings } from './reader-settings';
 import { mergeProgress, mergeSRSStores, mergeStudyStats } from './sync-merge';
 
 function card(overrides: Partial<SRSCard> = {}): SRSCard {
@@ -262,5 +263,30 @@ describe('mergeProgress and focus passages', () => {
     );
     expect(ab.focusPassages).toEqual(ba.focusPassages);
     expect(ab.focusPassages?.[0].deletedAt).toBeDefined();
+  });
+});
+
+describe('mergeProgress and reader settings (#290)', () => {
+  const base = { srsStore: {}, studyStats: stats() };
+
+  it('keeps the later edit, symmetrically', () => {
+    const older = {
+      ...readerSettings.defaults,
+      glosses: true,
+      updatedAt: '2026-11-01T00:00:00.000Z',
+    };
+    const newer = {
+      ...readerSettings.defaults,
+      popupGloss: false,
+      updatedAt: '2026-11-02T00:00:00.000Z',
+    };
+    const a = { ...base, readerSettings: older };
+    const b = { ...base, readerSettings: newer };
+    expect(mergeProgress(a, b).readerSettings).toEqual(newer);
+    expect(mergeProgress(b, a).readerSettings).toEqual(newer);
+  });
+
+  it('treats a snapshot without them as having none', () => {
+    expect(mergeProgress(base, base).readerSettings).toBeUndefined();
   });
 });

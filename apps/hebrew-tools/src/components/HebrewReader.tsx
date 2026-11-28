@@ -1,23 +1,32 @@
+import ReaderSettingsPanel, {
+  type ReaderSettingGroup,
+} from '@tools/shared/components/ReaderSettingsPanel';
+import { useOneTimeNotice } from '@tools/shared/use-reader-settings';
 import posthog from 'posthog-js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  DEFAULT_READER_PREFS,
   fetchBook,
   fetchBooks,
   type HebrewBook,
   type HebrewBookMeta,
   type HebrewWord,
-  loadReaderPrefs,
-  type ReaderPrefs,
   saveLastPassage,
-  saveReaderPrefs,
   type TanakhSection,
 } from '../data/morphhb';
 import { DEFAULT_REF, formatRef, hebrewNumeral, parseRef } from '../lib/reader';
+import {
+  isReturningReader,
+  popupSettingsOf,
+  type ReaderPrefKey,
+  type ReaderPrefs,
+  readerSettings,
+  SETTINGS_MOVED_NOTICE,
+  SETTINGS_MOVED_TEXT,
+} from '../lib/reader-settings';
 import { lemmaBase, loadStudiedLemmas } from '../lib/studied';
+import { useHebrewReaderSettings } from '../lib/use-reader-settings';
 import ErrorBoundary from './ErrorBoundary';
 import { type ActiveWord, MarkLegend, useGlossLine, WordPopup, WordRun } from './HebrewText';
-import PrefToggle from './PrefToggle';
 
 /**
  * The Hebrew Bible reader (issues #119, #120, #121).
@@ -112,28 +121,25 @@ function HebrewReaderInner() {
   const [error, setError] = useState<string | null>(null);
   const [active, setActive] = useState<ActiveWord | null>(null);
 
-  // Both read once, on mount rather than during render: this page is
-  // prerendered, and localStorage is not there to be read when the markup is
-  // built. Study progress is a snapshot for the session — a reader is not a
+  // The settings come through `useStoredState`: the defaults on the server and
+  // during hydration, the stored ones before first paint. Study progress is
+  // read once, on mount, and is a snapshot for the session — a reader is not a
   // study session, and re-reading the store per word would be a read per word.
-  const [prefs, setPrefs] = useState<ReaderPrefs>(DEFAULT_READER_PREFS);
+  const { settings: prefs, toggle: setPref, markNotice } = useHebrewReaderSettings();
+  // Points a returning reader at the panel the toolbar pills moved into.
+  const movedNotice = useOneTimeNotice({
+    store: readerSettings,
+    id: SETTINGS_MOVED_NOTICE,
+    isReturning: isReturningReader,
+    markNotice,
+  });
   const [studied, setStudied] = useState<Set<string>>(() => new Set());
   useEffect(() => {
-    setPrefs(loadReaderPrefs());
     setStudied(loadStudiedLemmas());
   }, []);
 
   // Off by default, like Daily Verse: a chapter is for reading first.
   const glossOf = useGlossLine(prefs.glosses);
-
-  const setPref = useCallback((key: keyof ReaderPrefs) => {
-    setPrefs((current) => {
-      const next = { ...current, [key]: !current[key] };
-      saveReaderPrefs(next);
-      posthog.capture('hebrew_reader_pref_toggled', { pref: key, on: next[key] });
-      return next;
-    });
-  }, []);
 
   /** The verse the reader was opened at, if the URL named one. */
   const anchor = useRef<number | undefined>(undefined);
@@ -280,17 +286,20 @@ function HebrewReaderInner() {
           )}
         </select>
 
-        <PrefToggle on={prefs.cantillation} onChange={() => setPref('cantillation')}>
-          Cantillation
-        </PrefToggle>
-        <PrefToggle on={prefs.studied} onChange={() => setPref('studied')}>
-          Studied words
-        </PrefToggle>
-        <PrefToggle on={prefs.glosses} onChange={() => setPref('glosses')}>
-          Glosses
-        </PrefToggle>
+        <ReaderSettingsPanel
+          groups={settingsGroups(prefs)}
+          onToggle={(key) => setPref(key as ReaderPrefKey)}
+          accent="var(--color-primary, #15803D)"
+          className="ms-auto"
+          notice={
+            movedNotice.visible
+              ? { text: SETTINGS_MOVED_TEXT, onDismiss: movedNotice.dismiss }
+              : null
+          }
+          buttonClassName="px-3 py-2 border-2 border-primary/10 rounded-xl text-sm font-semibold text-text hover:border-primary/40 transition-colors"
+        />
 
-        <div className="flex gap-1 ms-auto">
+        <div className="flex gap-1">
           <a
             href={`/export?ref=${formatRef({ book, chapter })}`}
             className="px-3 py-2 border-2 border-primary/10 rounded-xl text-sm font-semibold hover:border-primary/40 transition-colors"
@@ -388,9 +397,42 @@ function HebrewReaderInner() {
       <MarkLegend studied={marks.studied} qere={marks.qere} className="mt-6" />
 
       {/* ── Word popup ────────────────────────────────────────────────────── */}
-      {active && <WordPopup active={active} cantillation={prefs.cantillation} onClose={close} />}
+      {active && (
+        <WordPopup
+          active={active}
+          cantillation={prefs.cantillation}
+          popup={popupSettingsOf(prefs)}
+          onClose={close}
+        />
+      )}
     </div>
   );
+}
+
+/**
+ * The Reader settings panel's switches (#290): what the text shows, then what a
+ * tapped word shows. The text three were toolbar pills before.
+ */
+export function settingsGroups(prefs: ReaderPrefs): ReaderSettingGroup[] {
+  return [
+    {
+      title: 'Text',
+      items: [
+        { key: 'cantillation', label: 'Cantillation', on: prefs.cantillation },
+        { key: 'studied', label: 'Studied words', on: prefs.studied },
+        { key: 'glosses', label: 'Gloss line', on: prefs.glosses },
+      ],
+    },
+    {
+      title: 'Word popup',
+      description: 'What a tapped word shows',
+      items: [
+        { key: 'popupParsing', label: 'Parsing', on: prefs.popupParsing },
+        { key: 'popupGloss', label: 'Gloss', on: prefs.popupGloss },
+        { key: 'popupFrequency', label: 'Frequency', on: prefs.popupFrequency },
+      ],
+    },
+  ];
 }
 
 export default function HebrewReader() {

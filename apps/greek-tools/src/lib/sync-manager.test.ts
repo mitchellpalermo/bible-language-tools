@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CUSTOM_DECKS_KEY } from '../data/customDecks';
 import type { SRSCard, StudyStats } from '../data/srs';
 import { LADDER_PROGRESS_KEY } from './paradigm-ladder';
+import { readerSettings } from './reader-settings';
 import {
   formatRelativeTime,
   getLastSyncedAt,
@@ -258,6 +259,35 @@ describe('sync-manager', () => {
       await pullAndMerge();
 
       expect(readLocalProgress().ladderProgress).toEqual({ article: 2 });
+    });
+
+    it('takes the account’s later reader settings, and sends none from an untouched browser', async () => {
+      seedLocal({});
+      const account = {
+        ...readerSettings.defaults,
+        glosses: true,
+        updatedAt: '2026-11-20T00:00:00.000Z',
+      };
+      fetchMock
+        .mockResolvedValueOnce(
+          okJson({
+            data: {
+              srsStore: {},
+              studyStats: stats,
+              customDecks: [],
+              focusPassages: [],
+              parseHistory: {},
+              readerSettings: account,
+              syncedAt: '2026-06-09T00:00:00.000Z',
+            },
+          }),
+        )
+        .mockResolvedValueOnce(okJson({ syncedAt: '2026-06-10T12:00:00.000Z' }));
+
+      expect(readLocalProgress().readerSettings).toBeUndefined();
+      await pullAndMerge();
+      expect(readerSettings.load()).toEqual(account);
+      expect(JSON.parse(fetchMock.mock.calls[1][1].body as string).readerSettings).toEqual(account);
     });
 
     it('leaves local state untouched on network error', async () => {

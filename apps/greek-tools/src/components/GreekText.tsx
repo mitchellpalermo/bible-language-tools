@@ -2,6 +2,8 @@
  * Shared Greek text rendering components.
  * Used by GNTReader and DailyVerse so word-popup behavior stays in sync.
  */
+
+import { DEFAULT_POPUP_SETTINGS, type PopupSettings } from '@tools/shared/reader-settings';
 import { useCallback, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { formatParse, type MorphWord, splitWordPunct } from '../data/morphgnt';
@@ -16,7 +18,16 @@ export interface ActiveWord {
   rect: DOMRect;
 }
 
-export function WordPopup({ active, onClose }: { active: ActiveWord; onClose: () => void }) {
+export function WordPopup({
+  active,
+  popup: show = DEFAULT_POPUP_SETTINGS,
+  onClose,
+}: {
+  active: ActiveWord;
+  /** Which lines the student has turned off in Reader settings (#290). */
+  popup?: PopupSettings;
+  onClose: () => void;
+}) {
   const { word, rect } = active;
   const vocab = vocabLookup.get(word.lemma);
   const parse = formatParse(word.pos, word.parsing);
@@ -62,15 +73,16 @@ export function WordPopup({ active, onClose }: { active: ActiveWord; onClose: ()
         </button>
       </div>
 
-      {vocab ? (
-        <p className="text-text mb-1">{vocab.gloss}</p>
-      ) : (
-        <p className="text-text-muted italic mb-1">gloss not available</p>
-      )}
+      {show.popupGloss &&
+        (vocab ? (
+          <p className="text-text mb-1">{vocab.gloss}</p>
+        ) : (
+          <p className="text-text-muted italic mb-1">gloss not available</p>
+        ))}
 
-      <p className="text-text-muted text-xs">{parse}</p>
+      {show.popupParsing && <p className="text-text-muted text-xs">{parse}</p>}
 
-      {vocab && (
+      {show.popupFrequency && vocab && (
         <p className="text-text-muted text-xs mt-1">{vocab.frequency.toLocaleString()}× in GNT</p>
       )}
 

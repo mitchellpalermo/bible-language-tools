@@ -33,6 +33,7 @@ export const KEEPS = [
   'custom decks',
   'focus passages',
   'suffix ladder rungs',
+  'reader settings',
 ] as const;
 
 /** Empty this browser's SRS store. Throws if storage cannot be written. */

@@ -9,6 +9,7 @@ import {
   customDecks as customDecksTable,
   focusPassages as focusPassagesTable,
   ladderProgress as ladderProgressTable,
+  readerSettings as readerSettingsTable,
   srsCards,
   studyStats as studyStatsTable,
   syncState,
@@ -30,6 +31,7 @@ import {
   type ProgressDb,
   putProgress,
 } from './progress-store';
+import { type ReaderPrefs, readerSettings } from './reader-settings';
 
 const USER = 'user-1';
 const OTHER_USER = 'user-2';
@@ -1105,5 +1107,93 @@ describe('an account with a greek passage written before migration 0006', () => 
         deleted_at: null,
       },
     ]);
+  });
+});
+
+describe('reader settings (#290)', () => {
+  const at = (stamp: string, over: Partial<ReaderPrefs> = {}): ReaderPrefs => ({
+    ...readerSettings.defaults,
+    ...over,
+    updatedAt: stamp,
+  });
+  const base = { srsStore: {}, studyStats: stats() };
+
+  it('reads back absent when none were sent, and writes no row for them', async () => {
+    await putProgress(db, USER, base);
+    expect((await getProgress(db, USER))?.readerSettings).toBeUndefined();
+    expect(await db.select().from(readerSettingsTable)).toEqual([]);
+  });
+
+  it('round-trips the switches and the notices seen', async () => {
+    const sent = {
+      ...at('2026-11-28T10:00:00.000Z', { cantillation: false, popupFrequency: false }),
+      notices: { 'settings-moved': '2026-11-28T09:00:00.000Z' },
+    };
+    await putProgress(db, USER, { ...base, readerSettings: sent });
+    expect((await getProgress(db, USER))?.readerSettings).toEqual(sent);
+  });
+
+  it('keeps the later edit when a stale device pushes an older one', async () => {
+    const newer = at('2026-11-28T10:00:00.000Z', { glosses: true });
+    await putProgress(db, USER, { ...base, readerSettings: newer });
+    await putProgress(db, USER, {
+      ...base,
+      readerSettings: at('2026-11-20T00:00:00.000Z', { popupGloss: false }),
+    });
+    expect((await getProgress(db, USER))?.readerSettings).toEqual(newer);
+  });
+
+  it('keeps a notice seen elsewhere when a push carries only switches, and the reverse', async () => {
+    const seen = readerSettings.markNotice(
+      readerSettings.defaults,
+      'settings-moved',
+      new Date('2026-11-27T00:00:00.000Z'),
+    );
+    await putProgress(db, USER, { ...base, readerSettings: seen });
+    const chosen = at('2026-11-28T00:00:00.000Z', { studied: false });
+    await putProgress(db, USER, { ...base, readerSettings: chosen });
+    expect((await getProgress(db, USER))?.readerSettings).toEqual({
+      ...chosen,
+      notices: { 'settings-moved': '2026-11-27T00:00:00.000Z' },
+    });
+  });
+
+  it('survives the account reset, which is not about settings', async () => {
+    const chosen = at('2026-11-28T00:00:00.000Z', { cantillation: false });
+    await putProgress(db, USER, { ...base, readerSettings: chosen });
+    await deleteProgress(db, USER);
+    expect(await getProgress(db, USER)).toBeNull();
+    // The reset's own push brings the sync record back, and the settings with it.
+    await putProgress(db, USER, base);
+    expect((await getProgress(db, USER))?.readerSettings).toEqual(chosen);
+  });
+
+  it('keeps hebrew.tools’ row apart from greek.tools’ in the same table', async () => {
+    (db as never as ReturnType<typeof createTestDb>)
+      .insert(readerSettingsTable)
+      .values({
+        userId: USER,
+        language: 'greek',
+        settings: JSON.stringify({ glosses: true, updatedAt: '2026-11-01T00:00:00.000Z' }),
+        updatedAt: '2026-11-01T00:00:00.000Z',
+      })
+      .run();
+    await putProgress(db, USER, {
+      ...base,
+      readerSettings: at('2026-11-28T00:00:00.000Z', { glosses: false }),
+    });
+    await deleteProgress(db, USER);
+    const rows = await db.select().from(readerSettingsTable);
+    expect(rows.map((r) => r.language).sort()).toEqual(['greek', 'hebrew']);
+    expect(rows.find((r) => r.language === 'greek')?.settings).toContain('"glosses":true');
+  });
+
+  it('reads a row that no longer parses as none, without failing the sync', async () => {
+    await putProgress(db, USER, base);
+    (db as never as ReturnType<typeof createTestDb>)
+      .insert(readerSettingsTable)
+      .values({ userId: USER, language: 'hebrew', settings: '{not json', updatedAt: '' })
+      .run();
+    expect((await getProgress(db, USER))?.readerSettings).toBeUndefined();
   });
 });

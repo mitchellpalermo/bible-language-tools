@@ -9,6 +9,7 @@ import { loadSRSStore, loadStats, SRS_KEY, STATS_KEY } from '../data/srs';
 import { ATTEMPT_LOG_KEY, loadAttempts, logAttempts } from './attempt-log';
 import { CUSTOM_DECKS_KEY, customDeckStore } from './custom-decks';
 import { FOCUS_PASSAGES_KEY, focusPassageStore } from './focus-passages';
+import { READER_PREFS_KEY, readerSettings } from './reader-settings';
 import { loadStudyStreak, STUDY_STREAK_KEY } from './study-streak';
 import { LADDER_PROGRESS_KEY, loadLadderProgress, saveLadderProgress } from './suffix-ladder';
 import {
@@ -168,6 +169,31 @@ describe('local snapshot helpers', () => {
     expect(loadStudyStreak()).toEqual(studyStreak);
     expect(readLocalProgress().studyStreak).toEqual(studyStreak);
   });
+
+  it('sends no reader settings until a switch is flipped', () => {
+    expect(readLocalProgress().readerSettings).toBeUndefined();
+    // Choices saved before #290 carry no stamp, so they stay on this browser.
+    readerSettings.save({ ...readerSettings.defaults, cantillation: false });
+    expect(readLocalProgress().readerSettings).toBeUndefined();
+    const flipped = readerSettings.toggle(readerSettings.load(), 'popupGloss');
+    readerSettings.save(flipped);
+    expect(readLocalProgress().readerSettings).toEqual(flipped);
+  });
+
+  it('takes the account’s later reader settings, and keeps a later local flip', () => {
+    const account = {
+      ...readerSettings.defaults,
+      studied: false,
+      updatedAt: '2026-11-20T00:00:00.000Z',
+    };
+    writeLocalProgress({ srsStore: {}, studyStats: emptyStats, readerSettings: account });
+    expect(readerSettings.load()).toEqual(account);
+
+    const local = { ...account, glosses: true, updatedAt: '2026-11-28T00:00:00.000Z' };
+    readerSettings.save(local);
+    writeLocalProgress({ srsStore: {}, studyStats: emptyStats, readerSettings: account });
+    expect(readerSettings.load()).toEqual(local);
+  });
 });
 
 describe('clearLocalProgress', () => {
@@ -182,8 +208,11 @@ describe('clearLocalProgress', () => {
     logAttempts([{ concept: 'a', correct: true }]);
     localStorage.setItem(ATTEMPT_CURSOR_KEY, '5');
     localStorage.setItem('unrelated', 'kept');
+    readerSettings.save(readerSettings.toggle(readerSettings.defaults, 'glosses'));
 
     clearLocalProgress();
+    // Not progress: what the reader shows stays as the student set it.
+    expect(localStorage.getItem(READER_PREFS_KEY)).not.toBeNull();
 
     for (const key of [
       SRS_KEY,

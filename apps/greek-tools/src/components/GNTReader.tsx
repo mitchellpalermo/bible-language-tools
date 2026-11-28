@@ -1,3 +1,5 @@
+import ReaderSettingsPanel from '@tools/shared/components/ReaderSettingsPanel';
+import { useOneTimeNotice } from '@tools/shared/use-reader-settings';
 import posthog from 'posthog-js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -9,6 +11,15 @@ import {
   saveLastPassage,
 } from '../data/morphgnt';
 import { getStudiedLemmas } from '../data/srs';
+import {
+  isReturningReader,
+  popupSettingsOf,
+  type ReaderSettingKey,
+  readerSettings,
+  SETTINGS_MOVED_NOTICE,
+  SETTINGS_MOVED_TEXT,
+} from '../lib/reader-settings';
+import { useGreekReaderSettings } from '../lib/use-reader-settings';
 import ErrorBoundary from './ErrorBoundary';
 import { type ActiveWord, WordPopup, WordToken } from './GreekText';
 
@@ -78,7 +89,16 @@ function GNTReaderInner() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeWord, setActiveWord] = useState<ActiveWord | null>(null);
-  const [showGlosses, setShowGlosses] = useState(false);
+  // Reader settings (#290), seeded from storage without breaking hydration.
+  const { settings, toggle, markNotice } = useGreekReaderSettings({ report: true });
+  // Points a returning reader at the panel "Show glosses" moved into.
+  const movedNotice = useOneTimeNotice({
+    store: readerSettings,
+    id: SETTINGS_MOVED_NOTICE,
+    isReturning: isReturningReader,
+    markNotice,
+  });
+  const showGlosses = settings.glosses;
   const [studiedLemmas] = useState<Set<string>>(() => {
     try {
       return getStudiedLemmas();
@@ -241,20 +261,33 @@ function GNTReaderInner() {
           </button>
         </div>
 
-        {/* Gloss toggle */}
-        <button
-          onClick={(e) => {
-            e.stopPropagation();
-            setShowGlosses((g) => !g);
-          }}
-          className={`ml-auto px-3 py-1.5 rounded-lg text-sm border transition-colors ${
-            showGlosses
-              ? 'border-primary bg-primary text-white'
-              : 'border-gray-200 text-text-muted hover:border-gray-300 hover:text-text'
-          }`}
-        >
-          {showGlosses ? 'Hide glosses' : 'Show glosses'}
-        </button>
+        {/* Reader settings: the gloss line and the popup's lines (#290) */}
+        <ReaderSettingsPanel
+          groups={[
+            {
+              title: 'Text',
+              items: [{ key: 'glosses', label: 'Gloss line', on: settings.glosses }],
+            },
+            {
+              title: 'Word popup',
+              description: 'What a tapped word shows',
+              items: [
+                { key: 'popupParsing', label: 'Parsing', on: settings.popupParsing },
+                { key: 'popupGloss', label: 'Gloss', on: settings.popupGloss },
+                { key: 'popupFrequency', label: 'Frequency', on: settings.popupFrequency },
+              ],
+            },
+          ]}
+          onToggle={(key) => toggle(key as ReaderSettingKey)}
+          accent="var(--color-primary, #1D4ED8)"
+          className="ml-auto"
+          notice={
+            movedNotice.visible
+              ? { text: SETTINGS_MOVED_TEXT, onDismiss: movedNotice.dismiss }
+              : null
+          }
+          buttonClassName="px-3 py-1.5 rounded-lg text-sm border border-gray-200 text-text-muted hover:border-gray-300 hover:text-text transition-colors"
+        />
 
         {/* Export to PDF */}
         <a
@@ -318,7 +351,13 @@ function GNTReaderInner() {
       )}
 
       {/* ── Word popup ────────────────────────────────────────────────────── */}
-      {activeWord && <WordPopup active={activeWord} onClose={handleClosePopup} />}
+      {activeWord && (
+        <WordPopup
+          active={activeWord}
+          popup={popupSettingsOf(settings)}
+          onClose={handleClosePopup}
+        />
+      )}
     </div>
   );
 }

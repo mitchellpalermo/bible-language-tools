@@ -13,6 +13,8 @@ import { getStudiedLemmas } from '../data/srs';
 import { logAttempts } from '../lib/attempt-log';
 import { extractVerseVerbs, type GNTParseItem, type GNTParseResult } from '../lib/gnt-parse';
 import { dailyParseConcept } from '../lib/parse-attempts';
+import { popupSettingsOf } from '../lib/reader-settings';
+import { useGreekReaderSettings } from '../lib/use-reader-settings';
 import ErrorBoundary from './ErrorBoundary';
 import { type ActiveWord, WordPopup, WordToken } from './GreekText';
 import VerseParseQuiz from './VerseParseQuiz';
@@ -30,7 +32,9 @@ function DailyVerseInner() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeWord, setActiveWord] = useState<ActiveWord | null>(null);
-  const [showGlosses, setShowGlosses] = useState(false);
+  // The reader's gloss line and popup settings (#290), shared with /reader.
+  const { settings: readerPrefs, toggle: toggleReaderSetting } = useGreekReaderSettings();
+  const showGlosses = readerPrefs.glosses;
   const [streakData, setStreakData] = useState<DailyStreakData>({ streak: 0, lastReadDate: '' });
   const [studiedLemmas] = useState<Set<string>>(() => {
     try {
@@ -207,7 +211,7 @@ function DailyVerseInner() {
               <div className="flex gap-2 flex-wrap" onClick={(e) => e.stopPropagation()}>
                 <button
                   type="button"
-                  onClick={() => setShowGlosses((g) => !g)}
+                  onClick={() => toggleReaderSetting('glosses')}
                   className={`px-3 py-1.5 rounded-lg text-sm border transition-colors ${
                     showGlosses
                       ? 'border-primary bg-primary text-white'
@@ -287,7 +291,13 @@ function DailyVerseInner() {
       </div>
 
       {/* ── Word popup ─────────────────────────────────────────────────────── */}
-      {activeWord && <WordPopup active={activeWord} onClose={handleClosePopup} />}
+      {activeWord && (
+        <WordPopup
+          active={activeWord}
+          popup={popupSettingsOf(readerPrefs)}
+          onClose={handleClosePopup}
+        />
+      )}
     </div>
   );
 }

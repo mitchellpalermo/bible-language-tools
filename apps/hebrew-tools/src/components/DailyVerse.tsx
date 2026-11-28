@@ -1,3 +1,4 @@
+import { useReaderSettings } from '@tools/shared/use-reader-settings';
 import posthog from 'posthog-js';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { type DailyDoseFailure, fetchDailyDoseVerse } from '../data/dailyDose';
@@ -8,19 +9,16 @@ import {
   markReadToday,
 } from '../data/dailyVerses';
 import {
-  DEFAULT_READER_PREFS,
   fetchBook,
   fetchBooks,
   fetchLemmas,
   type HebrewBookMeta,
   type HebrewWord,
-  loadReaderPrefs,
-  type ReaderPrefs,
-  saveReaderPrefs,
 } from '../data/morphhb';
 import { logAttempts } from '../lib/attempt-log';
 import { loadParseSettings } from '../lib/parse-settings';
 import { formatRef, hebrewNumeral } from '../lib/reader';
+import { popupSettingsOf, readerSettings } from '../lib/reader-settings';
 import { lemmaBase, loadStudiedLemmas } from '../lib/studied';
 import { type ParseGrade, type ParseLemma, parseVerbConcept } from '../lib/verb-parse';
 import { type VerseParseItem, verseLemmas, verseVerbs } from '../lib/verse-parse';
@@ -124,13 +122,15 @@ function DailyVerseInner() {
   const [opening, setOpening] = useState(false);
   const [parseTarget, setParseTarget] = useState<number | null>(null);
 
+  // The reader's settings, so a switch flipped here is flipped in the reader
+  // too. Through `useStoredState`, so the first render is the server's. The
+  // reader's toggle event is not sent from here, as it was not before.
+  const { settings: prefs, toggle: togglePref } = useReaderSettings(readerSettings);
   // Read on mount, not during render: the page is prerendered, and
   // localStorage is not there when the markup is built.
-  const [prefs, setPrefs] = useState<ReaderPrefs>(DEFAULT_READER_PREFS);
   const [studied, setStudied] = useState<Set<string>>(() => new Set());
 
   useEffect(() => {
-    setPrefs(loadReaderPrefs());
     setStudied(loadStudiedLemmas());
     // Opening the page is the reading. Idempotent within a day.
     setStreak(markReadToday());
@@ -163,13 +163,6 @@ function DailyVerseInner() {
     };
   }, []);
 
-  const togglePref = useCallback((key: 'cantillation' | 'glosses') => {
-    setPrefs((current) => {
-      const next = { ...current, [key]: !current[key] };
-      saveReaderPrefs(next);
-      return next;
-    });
-  }, []);
   const toggleCantillation = useCallback(() => togglePref('cantillation'), [togglePref]);
   const toggleGlosses = useCallback(() => togglePref('glosses'), [togglePref]);
 
@@ -397,7 +390,14 @@ function DailyVerseInner() {
         )}
       </div>
 
-      {active && <WordPopup active={active} cantillation={prefs.cantillation} onClose={close} />}
+      {active && (
+        <WordPopup
+          active={active}
+          cantillation={prefs.cantillation}
+          popup={popupSettingsOf(prefs)}
+          onClose={close}
+        />
+      )}
     </div>
   );
 }

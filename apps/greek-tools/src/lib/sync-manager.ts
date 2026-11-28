@@ -6,6 +6,7 @@
 // is caught; callers get a boolean and the UI decides whether to surface it
 // (only the account page does).
 
+import { syncableReaderSettings } from '@tools/shared/reader-settings';
 import { loadAllCustomDecks, loadCustomDecks, saveCustomDecks } from '../data/customDecks';
 import {
   loadFocusPassages,
@@ -16,8 +17,14 @@ import {
 import { loadSRSStore, loadStats, saveSRSStore, saveStats } from '../data/srs';
 import { hasAuthHint } from './auth-cookie';
 import { loadLadderProgress, saveLadderProgress } from './paradigm-ladder';
+import { readerSettings } from './reader-settings';
 import { loadStudyStreak, saveStudyStreak } from './study-streak';
-import { mergeLadderProgress, mergeProgress, type ProgressSnapshot } from './sync-merge';
+import {
+  mergeLadderProgress,
+  mergeProgress,
+  mergeReaderSettings,
+  type ProgressSnapshot,
+} from './sync-merge';
 import type { ProgressPayload } from './sync-types';
 
 export const LAST_SYNCED_KEY = 'greek-tools-last-synced';
@@ -68,6 +75,9 @@ export function readLocalProgress(): ProgressSnapshot {
     focusPassages: loadFocusPassages(),
     parseHistory: loadParseHistoryStore(),
     ladderProgress: loadLadderProgress(),
+    // Only once a switch was flipped or a notice seen: an untouched browser's
+    // defaults are not a choice to send.
+    readerSettings: syncableReaderSettings(readerSettings.load()),
   };
 }
 
@@ -83,6 +93,12 @@ export function writeLocalProgress(snapshot: ProgressSnapshot): void {
   // ever raises a count, so this is safe whatever the snapshot holds.
   if (snapshot.ladderProgress) {
     saveLadderProgress(mergeLadderProgress(loadLadderProgress(), snapshot.ladderProgress));
+  }
+  // Merged with what is stored now: a switch flipped while the pull was in
+  // flight must not be lost to it. This browser's side goes first.
+  if (snapshot.readerSettings) {
+    const merged = mergeReaderSettings(readerSettings.load(), snapshot.readerSettings);
+    if (merged) readerSettings.save(merged);
   }
 }
 

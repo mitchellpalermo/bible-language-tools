@@ -1,5 +1,6 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { PopupSettings } from '@tools/shared/reader-settings';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clearMorphhbCache,
@@ -38,8 +39,17 @@ let glossesDown = false;
 
 const rect = { right: 400, bottom: 100 } as DOMRect;
 
-const showPopup = (w: HebrewWord, cantillation = true) =>
-  render(<WordPopup active={{ word: w, rect }} cantillation={cantillation} onClose={() => {}} />);
+const ALL_ON: PopupSettings = { popupParsing: true, popupGloss: true, popupFrequency: true };
+
+const showPopup = (w: HebrewWord, cantillation = true, settings: Partial<PopupSettings> = {}) =>
+  render(
+    <WordPopup
+      active={{ word: w, rect }}
+      cantillation={cantillation}
+      popup={{ ...ALL_ON, ...settings }}
+      onClose={() => {}}
+    />,
+  );
 
 const popup = () => within(screen.getByRole('dialog'));
 
@@ -176,6 +186,46 @@ describe('WordPopup, from BDB', () => {
     showPopup(hiphil);
     await waitFor(() => expect(popup().getByText('fasten, seize, be strong')).toBeInTheDocument());
     expect(screen.queryByTestId('stem-senses')).not.toBeInTheDocument();
+  });
+});
+
+// Reader settings (#290): each switch hides its own lines and nothing else.
+describe('WordPopup, with lines turned off', () => {
+  const hiphil = word({ text: 'הֶחֱזַ֔קְתִּי', lemma: '2388', pos: 'Vh', parsing: 'HVhp1cs' });
+  const king = word({ lemma: '4430', parsing: 'ANcmsd/Td', text: 'מַלְכָּ/א֙' });
+
+  it('hides the gloss and the stem’s senses with Gloss off, and keeps the parse', async () => {
+    showPopup(hiphil, true, { popupGloss: false });
+    await waitFor(() => expect(popup().getByText(/in the Hebrew Bible/)).toBeInTheDocument());
+    expect(popup().queryByText(/be or grow firm/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId('stem-senses')).not.toBeInTheDocument();
+    expect(popup().getByText('Hiphil qatal 1cs')).toBeInTheDocument();
+  });
+
+  it('hides each morpheme’s parse and the stem with Parsing off, and keeps the pieces and the gloss', async () => {
+    showPopup(hiphil, true, { popupParsing: false });
+    const senses = await screen.findByTestId('stem-senses');
+    expect(senses).toHaveTextContent('make strong, strengthen; make firm');
+    expect(senses).not.toHaveTextContent('Hiphil');
+    expect(popup().queryByText('Hiphil qatal 1cs')).not.toBeInTheDocument();
+    expect(popup().queryByText('Stem')).not.toBeInTheDocument();
+    expect(popup().getAllByRole('listitem').length).toBeGreaterThan(0);
+  });
+
+  it('hides the count with Frequency off, and keeps the root', async () => {
+    showPopup(king, true, { popupFrequency: false });
+    await waitFor(() => expect(popup().getByText('a king')).toBeInTheDocument());
+    expect(popup().queryByText(/in the Hebrew Bible/)).not.toBeInTheDocument();
+    expect(popup().getByText('Aramaic')).toBeInTheDocument();
+  });
+
+  it('draws no empty field box when every field is hidden', async () => {
+    const { container } = showPopup(word({ lemma: '9999', parsing: 'HR' }), true, {
+      popupParsing: false,
+      popupFrequency: false,
+    });
+    await waitFor(() => expect(popup().getByText('Study in Flashcards →')).toBeInTheDocument());
+    expect(container.ownerDocument.querySelector('.border-t-2')).toBeNull();
   });
 });
 

@@ -11,6 +11,7 @@
  * page fails the suite until it has a case here.
  */
 
+import ReaderSettingsPanel from '@tools/shared/components/ReaderSettingsPanel';
 import { emptyStats } from '@tools/shared/srs';
 import { hydrationErrors } from '@tools/shared/test/hydration';
 import type { ReactElement } from 'react';
@@ -22,7 +23,7 @@ import FocusPassageHub from '../components/FocusPassageHub';
 import FocusPassages from '../components/FocusPassages';
 import GrammarReference from '../components/GrammarReference';
 import HebrewKeyboard from '../components/HebrewKeyboard';
-import HebrewReader from '../components/HebrewReader';
+import HebrewReader, { settingsGroups } from '../components/HebrewReader';
 import ParadigmQuiz from '../components/ParadigmQuiz';
 import ResetProgress from '../components/ResetProgress';
 import SyncControls from '../components/SyncControls';
@@ -31,7 +32,7 @@ import TranslationPDFExport from '../components/TranslationPDFExport';
 import VerbParse from '../components/VerbParse';
 import Writing from '../components/Writing';
 import { markReadToday } from '../data/dailyVerses';
-import { saveReaderPrefs } from '../data/morphhb';
+import { DEFAULT_READER_PREFS, saveReaderPrefs } from '../data/morphhb';
 import { newCard, nextSRS, recordReview, saveSRSStore, saveStats } from '../data/srs';
 import { cardKey, vocabulary } from '../data/vocabulary';
 import { buildDecks, writingCardKey } from '../data/writing';
@@ -45,10 +46,12 @@ import { buildTableModels, getQuizCells } from '../lib/paradigm-quiz';
 import { paradigmCardKey } from '../lib/paradigm-srs';
 import { saveParseSettings } from '../lib/parse-settings';
 import { saveQuizSettings } from '../lib/quiz-settings';
+import type { ReaderPrefKey } from '../lib/reader-settings';
 import { markSessionComplete } from '../lib/study-streak';
 import { saveLadderProgress } from '../lib/suffix-ladder';
 import { setLastSyncedAt } from '../lib/sync-manager';
 import { saveBudget } from '../lib/today';
+import { useHebrewReaderSettings } from '../lib/use-reader-settings';
 
 vi.mock('posthog-js', () => ({
   default: { capture: vi.fn(), captureException: vi.fn() },
@@ -108,8 +111,16 @@ function seedReturningStudent() {
   focusPassageStore.remove(focusPassageStore.create({ ...range, endVerse: 9 }).id);
   setLastSyncedAt(new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString());
   markReadToday();
-  // Reading with the accents off, which the export page starts from.
-  saveReaderPrefs({ cantillation: false, studied: true, glosses: false });
+  // Reading with the accents off, which the export page starts from, the gloss
+  // line on and the popup's parse off, so the reader's text and its settings
+  // panel both differ from the server's defaults.
+  saveReaderPrefs({
+    ...DEFAULT_READER_PREFS,
+    cantillation: false,
+    glosses: true,
+    popupParsing: false,
+    updatedAt: '2026-11-28T00:00:00.000Z',
+  });
   // A Today session finished and a longer budget picked, so the streak line
   // and the picker both differ from the server's defaults.
   markSessionComplete();
@@ -162,6 +173,28 @@ afterEach(() => {
 describe('hydration for a returning student', () => {
   it.each(Object.keys(ISLANDS))('%s matches its server HTML', async (name) => {
     expect(await hydrationErrors(ISLANDS[name](), { seed: seedReturningStudent })).toEqual([]);
+  });
+});
+
+// The reader's own case renders the panel closed. Open, it draws a switch per
+// setting, and the seed turns three of them away from the defaults (#290).
+function OpenReaderSettings() {
+  const { settings, toggle } = useHebrewReaderSettings();
+  return (
+    <ReaderSettingsPanel
+      groups={settingsGroups(settings)}
+      onToggle={(key) => toggle(key as ReaderPrefKey)}
+      accent="var(--color-primary, #15803D)"
+      defaultOpen
+    />
+  );
+}
+
+describe('hydration with the reader settings open', () => {
+  it('matches its server HTML', async () => {
+    expect(await hydrationErrors(<OpenReaderSettings />, { seed: seedReturningStudent })).toEqual(
+      [],
+    );
   });
 });
 

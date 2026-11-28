@@ -138,6 +138,24 @@ export const ladderProgress = sqliteTable(
   (t) => [primaryKey({ columns: [t.userId, t.language, t.rungId] })],
 );
 
+// What a reader shows (#290): the gloss line, hebrew.tools' cantillation and
+// studied-word underline, and the word popup's parse, gloss and frequency. One
+// row per user and app, the whole object as JSON, merged by its `updated_at`
+// (the later edit wins, as a custom deck does). Not progress: the account reset
+// and "Start fresh" leave it alone.
+export const readerSettings = sqliteTable(
+  'reader_settings',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    language: text('language').$type<Language>().notNull(),
+    settings: text('settings').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.language] })],
+);
+
 // One row per user+language, written on every successful progress PUT.
 // Its absence is the signal that the user has never synced (GET → data: null).
 export const syncState = sqliteTable(
