@@ -858,10 +858,16 @@ Hebrew part (reading a passage against the vocabulary) is
 
 Both readers (greek.tools' GNT reader, hebrew.tools' Hebrew Bible reader) have
 one "Reader settings" button in the toolbar (#290). Its panel holds the text
-switches that used to be toolbar pills (greek: Gloss line; hebrew: Cantillation,
-Studied words, Gloss line) and three switches for what a tapped word's popup
-shows: Parsing, Gloss and Frequency, all on by default. The popup still opens
-on tap only. `/daily` and the focus passage readers read the same settings.
+text switches (Studied words and Gloss line on both, and Cantillation on
+hebrew.tools, which Greek has no counterpart for) and three switches for what a
+tapped word's popup shows: Parsing, Gloss and Frequency, all on by default. The
+popup still opens on tap only. `/daily` and the focus passage readers read the
+same settings.
+
+- **The two panels match wherever the feature exists in both.** Greek's
+  studied-word underline had no switch before #290 and was always drawn; it is
+  on by default, as hebrew's always was. A switch on one panel only should be
+  one that names a feature the other app does not have.
 
 - **One object per app, synced, the later edit wins whole.** The settings are
   stored under one key (`hebrew-tools-reader-prefs`, the key hebrew's three

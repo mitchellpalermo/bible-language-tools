@@ -190,7 +190,7 @@ function DailyVerseInner() {
                   key={i}
                   word={word}
                   showGloss={showGlosses}
-                  studied={studiedLemmas.has(word.lemma)}
+                  studied={readerPrefs.studied && studiedLemmas.has(word.lemma)}
                   onActivate={handleActivate}
                   highlighted={i === parseTarget}
                 />
@@ -278,7 +278,7 @@ function DailyVerseInner() {
             )}
 
             {/* Known-word legend */}
-            {studiedLemmas.size > 0 && (
+            {readerPrefs.studied && studiedLemmas.size > 0 && (
               <p className="text-text-muted text-xs mt-4 select-none">
                 <span className="underline decoration-accent/60 decoration-dotted underline-offset-2">
                   dotted underline

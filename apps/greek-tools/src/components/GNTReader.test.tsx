@@ -1,5 +1,5 @@
-// The reader's settings panel (#290): the gloss line and the word popup's
-// lines, in one place, remembered and stamped so they sync.
+// The reader's settings panel (#290): the gloss line, the studied-word
+// underline and the word popup's lines, in one place, remembered and stamped so they sync.
 
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -56,11 +56,12 @@ async function setting(user: ReturnType<typeof userEvent.setup>, name: string) {
 const stored = () => JSON.parse(localStorage.getItem(READER_SETTINGS_KEY) ?? '{}');
 
 describe('GNTReader settings', () => {
-  it('starts with the gloss line off and every popup line on', async () => {
+  it('starts with the gloss line off, studied words underlined and every popup line on', async () => {
     const user = userEvent.setup();
     await renderReader();
     expect(screen.queryByRole('button', { name: /glosses/i })).not.toBeInTheDocument();
     expect(await setting(user, 'Gloss line')).toHaveAttribute('aria-checked', 'false');
+    expect(await setting(user, 'Studied words')).toHaveAttribute('aria-checked', 'true');
     for (const name of ['Parsing', 'Gloss', 'Frequency']) {
       expect(await setting(user, name)).toHaveAttribute('aria-checked', 'true');
     }
@@ -97,6 +98,26 @@ describe('GNTReader settings', () => {
     expect(popup.queryByText('330× in GNT')).not.toBeInTheDocument();
     expect(popup.queryByText(/Noun/)).not.toBeInTheDocument();
     expect(popup.getByText('Study in Flashcards →')).toBeInTheDocument();
+  });
+
+  it('underlines studied words until the Studied words switch is turned off', async () => {
+    localStorage.setItem(
+      'greek-tools-srs-v2',
+      JSON.stringify({
+        λόγος: { interval: 1, repetition: 1, efactor: 2.5, dueDate: '2026-11-29' },
+      }),
+    );
+    const user = userEvent.setup();
+    await renderReader();
+    const word = () => screen.getByText('λόγος');
+    expect(word().className).toContain('decoration-dotted');
+    expect(screen.getByText(/word you've studied in Flashcards/)).toBeInTheDocument();
+
+    expect(await setting(user, 'Studied words')).toHaveAttribute('aria-checked', 'true');
+    await user.click(await setting(user, 'Studied words'));
+    expect(word().className).not.toContain('decoration-dotted');
+    expect(screen.queryByText(/word you've studied in Flashcards/)).not.toBeInTheDocument();
+    expect(stored()).toMatchObject({ studied: false, updatedAt: expect.any(String) });
   });
 
   it('opens with what it was left on', async () => {

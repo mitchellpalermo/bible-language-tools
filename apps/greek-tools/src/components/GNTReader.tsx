@@ -23,6 +23,9 @@ import { useGreekReaderSettings } from '../lib/use-reader-settings';
 import ErrorBoundary from './ErrorBoundary';
 import { type ActiveWord, WordPopup, WordToken } from './GreekText';
 
+/** What the text underlines while the Studied words switch is off. */
+const NONE_STUDIED = new Set<string>();
+
 // ─── URL helpers ──────────────────────────────────────────────────────────────
 
 function parseRef(ref: string): { book: string; chapter: number; verse?: number } {
@@ -266,7 +269,10 @@ function GNTReaderInner() {
           groups={[
             {
               title: 'Text',
-              items: [{ key: 'glosses', label: 'Gloss line', on: settings.glosses }],
+              items: [
+                { key: 'studied', label: 'Studied words', on: settings.studied },
+                { key: 'glosses', label: 'Gloss line', on: settings.glosses },
+              ],
             },
             {
               title: 'Word popup',
@@ -332,7 +338,7 @@ function GNTReaderInner() {
               verseNum={v}
               words={chapterVerses[String(v)] ?? []}
               showGlosses={showGlosses}
-              studiedLemmas={studiedLemmas}
+              studiedLemmas={settings.studied ? studiedLemmas : NONE_STUDIED}
               activeWord={activeWord?.word ?? null}
               onActivate={handleActivate}
             />
@@ -341,7 +347,7 @@ function GNTReaderInner() {
       )}
 
       {/* ── Legend ────────────────────────────────────────────────────────── */}
-      {!loading && !error && bookData && studiedLemmas.size > 0 && (
+      {!loading && !error && bookData && settings.studied && studiedLemmas.size > 0 && (
         <p className="text-text-muted text-xs mt-6 select-none">
           <span className="underline decoration-accent/60 decoration-dotted underline-offset-2">
             dotted underline

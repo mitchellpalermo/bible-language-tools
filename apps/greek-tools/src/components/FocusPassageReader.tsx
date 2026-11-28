@@ -6,6 +6,9 @@ import { popupSettingsOf } from '../lib/reader-settings';
 import { useGreekReaderSettings } from '../lib/use-reader-settings';
 import { type ActiveWord, WordPopup, WordToken } from './GreekText';
 
+/** What the text underlines while the Studied words switch is off. */
+const NONE_STUDIED = new Set<string>();
+
 interface VerseDisplayProps {
   verseNum: number;
   words: MorphWord[];
@@ -152,7 +155,7 @@ export default function FocusPassageReader({ passage }: { passage: FocusPassage 
               verseNum={verse}
               words={words}
               showGlosses={showGlosses}
-              studiedLemmas={studiedLemmas}
+              studiedLemmas={readerPrefs.studied ? studiedLemmas : NONE_STUDIED}
               activeWord={activeWord?.word ?? null}
               onActivate={handleActivate}
             />
@@ -160,7 +163,7 @@ export default function FocusPassageReader({ passage }: { passage: FocusPassage 
         ))}
       </div>
 
-      {studiedLemmas.size > 0 && (
+      {readerPrefs.studied && studiedLemmas.size > 0 && (
         <p className="text-text-muted text-xs mt-6 select-none">
           <span className="underline decoration-accent/60 decoration-dotted underline-offset-2">
             dotted underline

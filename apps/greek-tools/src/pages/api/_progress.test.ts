@@ -199,6 +199,7 @@ describe('/api/progress', () => {
         ((await (await GET(makeContext())).json()) as { data: { readerSettings?: unknown } }).data;
       const { unknown: _drop, ...parsed } = readerSettings;
       expect((await read()).readerSettings).toEqual({
+        studied: true,
         popupParsing: true,
         popupGloss: true,
         ...parsed,
