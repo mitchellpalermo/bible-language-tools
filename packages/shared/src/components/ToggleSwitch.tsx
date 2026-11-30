@@ -50,6 +50,7 @@ export default function ToggleSwitch({
   label,
   accent,
   title,
+  block = false,
 }: {
   checked: boolean;
   onChange: () => void;
@@ -57,6 +58,11 @@ export default function ToggleSwitch({
   /** The app's accent, token-with-fallback: `var(--color-grape, #7C3AED)`. */
   accent: string;
   title?: string;
+  /**
+   * Fill the row, label at the start and track at the end: for a list of
+   * switches, as in the reader settings panel, where the tracks line up.
+   */
+  block?: boolean;
 }) {
   return (
     <button
@@ -66,7 +72,10 @@ export default function ToggleSwitch({
       onClick={onChange}
       title={title}
       style={{
-        display: 'inline-flex',
+        display: block ? 'flex' : 'inline-flex',
+        width: block ? '100%' : undefined,
+        justifyContent: block ? 'space-between' : undefined,
+        textAlign: block ? 'start' : undefined,
         alignItems: 'center',
         gap: '0.5rem',
         padding: '0.25rem 0.125rem',

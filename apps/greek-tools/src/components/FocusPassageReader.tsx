@@ -2,7 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 import type { FocusPassage } from '../data/focusPassages';
 import { fetchBook, type MorphBook, type MorphWord } from '../data/morphgnt';
 import { getStudiedLemmas } from '../data/srs';
+import { popupSettingsOf } from '../lib/reader-settings';
+import { useGreekReaderSettings } from '../lib/use-reader-settings';
 import { type ActiveWord, WordPopup, WordToken } from './GreekText';
+
+/** What the text underlines while the Studied words switch is off. */
+const NONE_STUDIED = new Set<string>();
 
 interface VerseDisplayProps {
   verseNum: number;
@@ -42,7 +47,9 @@ function VerseDisplay({
 export default function FocusPassageReader({ passage }: { passage: FocusPassage }) {
   const [bookData, setBookData] = useState<MorphBook | null>(null);
   const [loading, setLoading] = useState(true);
-  const [showGlosses, setShowGlosses] = useState(false);
+  // The reader's gloss line and popup settings (#290), shared with /reader.
+  const { settings: readerPrefs, toggle: toggleReaderSetting } = useGreekReaderSettings();
+  const showGlosses = readerPrefs.glosses;
   const [activeWord, setActiveWord] = useState<ActiveWord | null>(null);
   const [studiedLemmas] = useState<Set<string>>(() => {
     try {
@@ -120,7 +127,7 @@ export default function FocusPassageReader({ passage }: { passage: FocusPassage 
         <button
           onClick={(e) => {
             e.stopPropagation();
-            setShowGlosses((g) => !g);
+            toggleReaderSetting('glosses');
           }}
           className={`px-3 py-1.5 rounded-lg text-sm border transition-colors ${
             showGlosses
@@ -148,7 +155,7 @@ export default function FocusPassageReader({ passage }: { passage: FocusPassage 
               verseNum={verse}
               words={words}
               showGlosses={showGlosses}
-              studiedLemmas={studiedLemmas}
+              studiedLemmas={readerPrefs.studied ? studiedLemmas : NONE_STUDIED}
               activeWord={activeWord?.word ?? null}
               onActivate={handleActivate}
             />
@@ -156,7 +163,7 @@ export default function FocusPassageReader({ passage }: { passage: FocusPassage 
         ))}
       </div>
 
-      {studiedLemmas.size > 0 && (
+      {readerPrefs.studied && studiedLemmas.size > 0 && (
         <p className="text-text-muted text-xs mt-6 select-none">
           <span className="underline decoration-accent/60 decoration-dotted underline-offset-2">
             dotted underline
@@ -165,7 +172,9 @@ export default function FocusPassageReader({ passage }: { passage: FocusPassage 
         </p>
       )}
 
-      {activeWord && <WordPopup active={activeWord} onClose={handleClose} />}
+      {activeWord && (
+        <WordPopup active={activeWord} popup={popupSettingsOf(readerPrefs)} onClose={handleClose} />
+      )}
     </div>
   );
 }

@@ -13,6 +13,7 @@
 import { type CustomDeck, mergeCustomDecks } from '@tools/shared/custom-decks';
 import { type FocusPassage, mergeFocusPassages } from '@tools/shared/focus-passages';
 import type { LadderProgress } from '@tools/shared/ladder';
+import { mergeReaderSettings } from '@tools/shared/reader-settings';
 import type { SRSCard, StudyStats } from '@tools/shared/srs';
 import {
   emptyStudyStreak,
@@ -25,12 +26,14 @@ import {
   mergeSRSStores,
   mergeStudyStats,
 } from '@tools/shared/sync-merge';
+import type { ReaderPrefs } from './reader-settings';
 
 export {
   mergeAttempts,
   mergeCustomDecks,
   mergeFocusPassages,
   mergeLadderProgress,
+  mergeReaderSettings,
   mergeSRSStores,
   mergeStudyStats,
 };
@@ -46,6 +49,8 @@ export interface ProgressSnapshot {
   customDecks?: CustomDeck[];
   /** Absent from a snapshot taken before passages synced. Tombstones included. */
   focusPassages?: FocusPassage[];
+  /** Absent until a reader switch is flipped or a notice seen (#290). */
+  readerSettings?: ReaderPrefs;
 }
 
 // The attempt log is not part of the snapshot: it syncs on its own endpoint,
@@ -67,5 +72,10 @@ export function mergeProgress(a: ProgressSnapshot, b: ProgressSnapshot): Progres
     customDecks: mergeCustomDecks(a.customDecks ?? [], b.customDecks ?? []),
     // The same for focus passages, by the same rules.
     focusPassages: mergeFocusPassages(a.focusPassages ?? [], b.focusPassages ?? []),
+    // The later edit wins, whole; notices seen on either side are kept. Pass
+    // this device's side first: between two copies nobody ever chose, the
+    // first keeps its switches (see mergeReaderSettings). Every other case is
+    // symmetric.
+    readerSettings: mergeReaderSettings(a.readerSettings, b.readerSettings),
   };
 }

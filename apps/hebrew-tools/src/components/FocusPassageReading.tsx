@@ -1,19 +1,16 @@
 import type { FocusPassage, PassageVerse } from '@tools/shared/focus-passages';
+import { useReaderSettings } from '@tools/shared/use-reader-settings';
 import { useCallback, useEffect, useState } from 'react';
-import {
-  DEFAULT_READER_PREFS,
-  type HebrewWord,
-  loadReaderPrefs,
-  type ReaderPrefs,
-} from '../data/morphhb';
+import type { HebrewWord } from '../data/morphhb';
 import { formatRef } from '../lib/reader';
+import { popupSettingsOf, readerSettings } from '../lib/reader-settings';
 import { lemmaBase, loadStudiedLemmas } from '../lib/studied';
 import { type ActiveWord, useGlossLine, WordPopup, WordRun } from './HebrewText';
 
 /**
  * The passage's text, with the reader's word popup and its marks on words the
  * student has studied. The display settings (cantillation, the gloss line, the
- * underline) are the reader's own, read from the same storage: a student who
+ * underline, the popup's lines) are the reader's own, read from the same storage: a student who
  * turned the te'amim off there does not turn them off again here.
  */
 export default function FocusPassageReading({
@@ -23,13 +20,12 @@ export default function FocusPassageReading({
   passage: FocusPassage;
   verses: PassageVerse<HebrewWord>[];
 }) {
-  const [prefs, setPrefs] = useState<ReaderPrefs>(DEFAULT_READER_PREFS);
+  const { settings: prefs } = useReaderSettings(readerSettings);
   const [studied, setStudied] = useState<Set<string>>(() => new Set());
   const [active, setActive] = useState<ActiveWord | null>(null);
   const glossOf = useGlossLine(prefs.glosses);
 
   useEffect(() => {
-    setPrefs(loadReaderPrefs());
     setStudied(loadStudiedLemmas());
   }, []);
 
@@ -94,7 +90,14 @@ export default function FocusPassageReading({
         </div>
       )}
 
-      {active && <WordPopup active={active} cantillation={prefs.cantillation} onClose={close} />}
+      {active && (
+        <WordPopup
+          active={active}
+          cantillation={prefs.cantillation}
+          popup={popupSettingsOf(prefs)}
+          onClose={close}
+        />
+      )}
     </div>
   );
 }

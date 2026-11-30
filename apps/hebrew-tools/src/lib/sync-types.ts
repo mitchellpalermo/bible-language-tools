@@ -4,6 +4,7 @@ import type { FocusPassage } from '@tools/shared/focus-passages';
 import type { LadderProgress } from '@tools/shared/ladder';
 import type { StudyStreakData } from '@tools/shared/study-streak';
 import type { SRSCard, StudyStats } from '../data/srs';
+import type { ReaderPrefs } from './reader-settings';
 
 // The full study-progress snapshot exchanged with /api/progress.
 // Maps 1:1 to the existing localStorage shapes — no client-side conversion.
@@ -37,6 +38,13 @@ export interface ProgressPayload {
    * back.
    */
   focusPassages?: FocusPassage[];
+  /**
+   * What the reader shows (#290): the text switches and the word popup's lines,
+   * and the one-time notices already seen. Sent only once a switch has been
+   * flipped or a notice seen (`syncableReaderSettings`), and absent from the
+   * server's answer until then. Not progress: DELETE leaves it alone.
+   */
+  readerSettings?: ReaderPrefs;
   /** ISO timestamp, server-assigned on write. Client-provided values are ignored. */
   syncedAt: string;
 }

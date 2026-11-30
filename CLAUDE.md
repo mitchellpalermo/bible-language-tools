@@ -86,6 +86,8 @@ import NumberToggle from '@tools/shared/components/NumberToggle';
 | `@tools/shared/today` | Today's Session (#184): `buildTodayPlan` (fill a time budget, due before weak before new), `canStartNext` and `createActiveClock` (the budget while it runs), `summarizeSession`. See "Today's Session" below |
 | `@tools/shared/study-streak` | `createStudyStreak(storageKey)` — days with a finished Today session — and `mergeStudyStreak` for sync |
 | `@tools/shared/components/TodaySession` | `BudgetPicker` (20 / 45 / 90 minutes) and `SessionSummaryCard` (React) |
+| `@tools/shared/reader-settings` | Reader settings (#290): `createReaderSettings(storageKey, textDefaults)` (the popup's parsing, gloss and frequency switches plus an app's own text switches), `mergeReaderSettings`, `syncableReaderSettings`, and the one-time notices (`markNotice`, `noticeVisit`, `NOTICE_SHOWS`). See "Reader settings" below |
+| `@tools/shared/use-reader-settings` | `useReaderSettings(store, onToggle?)` and `useOneTimeNotice({ store, id, isReturning, markNotice })` |
 | `@tools/shared/test/hydration` | `hydrationErrors(ui, { seed })` — test helper: server-render with storage hidden, seed, hydrate, return every mismatch React reports |
 | `@tools/shared/apple-sign-in` | Sign in with Apple's settings and client secret: `readAppleConfig(env)` (null unless all four `APPLE_*` values are set), `resolveAppleCredentials(env)` for the auth route, the ES256 signing and its per-isolate cache. See "Sign in with Apple" below |
 | `@tools/shared/origin-check` | `crossSiteRefusal(request)` — Astro's cross-site form check, run by each app's middleware with Apple's callback exempt; `CROSS_SITE_POST_PATHS`. See "Sign in with Apple" below |
@@ -108,6 +110,7 @@ import NumberToggle from '@tools/shared/components/NumberToggle';
 | `@tools/shared/components/InlineParseQuiz` | The parse quiz drawn under a verse being read: both apps' `/daily`. The rounds, the target word for the page to highlight, scrolling into view, Close quiz and the results; the app passes its own question, feedback and grading (React) |
 | `@tools/shared/components/StepDrill` | `StepList` (the step row; locked steps stay visible) and `RuleFeedback` (a miss names the rule and links to it) (React) |
 | `@tools/shared/components/Ladder` | `LadderRungList` — the rungs in order, locked ones visible with what opens them and an "Open anyway" button (React) |
+| `@tools/shared/components/ReaderSettingsPanel` | The readers' "Reader settings" button and its panel of switches, in groups, with an optional one-time notice under the button (React; inline-styled, accent passed in) |
 | `@tools/shared/components/ToggleSwitch` | Labelled on/off switch — `role="switch"`, app accent passed in (React) |
 | `@tools/shared/components/NumberToggle` | Sg/Pl pill toggle (mobile only) |
 | `@tools/shared/components/EndingsToggle` | Full forms / Endings only toggle |
@@ -850,6 +853,48 @@ Hebrew part (reading a passage against the vocabulary) is
   the shared maturity bands; its parse history keeps its own table and merge,
   and a tombstoned passage there should still drop its history, as
   `deletePassage` does today. Left as a follow-up.
+
+## Reader settings
+
+Both readers (greek.tools' GNT reader, hebrew.tools' Hebrew Bible reader) have
+one "Reader settings" button in the toolbar (#290). Its panel holds the text
+text switches (Studied words and Gloss line on both, and Cantillation on
+hebrew.tools, which Greek has no counterpart for) and three switches for what a
+tapped word's popup shows: Parsing, Gloss and Frequency, all on by default. The
+popup still opens on tap only. `/daily` and the focus passage readers read the
+same settings.
+
+- **The two panels match wherever the feature exists in both.** Greek's
+  studied-word underline had no switch before #290 and was always drawn; it is
+  on by default, as hebrew's always was. A switch on one panel only should be
+  one that names a feature the other app does not have.
+
+- **One object per app, synced, the later edit wins whole.** The settings are
+  stored under one key (`hebrew-tools-reader-prefs`, the key hebrew's three
+  pills always used; `greek-tools-reader-settings-v1`) and ride in
+  `PUT /api/progress` as `readerSettings`. Every flip stamps `updatedAt`, and
+  `mergeReaderSettings` takes the stamped, later side. A copy with no stamp (an
+  untouched browser, or hebrew choices saved before #290) is never sent
+  (`syncableReaderSettings`), so it cannot overwrite an account's choice and
+  stays on its browser until the student next flips a switch.
+- **One row per user and app in `reader_settings` (migration 0008)**, the
+  whole object as JSON. Both apps' `putProgress` merge against the row itself,
+  as decks do, and write it only when there is something to keep. They are not
+  progress: `DELETE /api/progress`, the account reset and "Start fresh" leave
+  them, and both reset "keeps" lists say so. `getProgress` returns them only
+  with a sync record, so an account that has been reset gets them back on the
+  reset's own push.
+- **The "moved here" tip is a notice, and notices merge on their own.** A
+  returning reader (one whose browser had opened the reader or saved a reader
+  setting before the panel shipped) sees a callout under the button. It counts
+  as seen when they open the panel, press its ✕, or on the third visit it is
+  shown (`NOTICE_SHOWS`). Whether a browser is returning is decided once, on
+  its first visit after the panel shipped, and recorded per browser under
+  `<key>-notice-<id>`, so a student who never saw the old toolbar is never
+  shown it. Seen is stored in `notices`, which syncs: marking one does not stamp
+  `updatedAt`, and the merge keeps a notice seen on either side, the earlier
+  time where both saw it. So dismissing the tip on a phone neither shows it on
+  the laptop again nor rolls back a switch flipped there.
 
 ## Hydration: the first render matches the server's
 

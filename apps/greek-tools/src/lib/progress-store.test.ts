@@ -1,4 +1,8 @@
-import { focusPassages as focusPassagesTable, users } from '@tools/db/schema';
+import {
+  focusPassages as focusPassagesTable,
+  readerSettings as readerSettingsTable,
+  users,
+} from '@tools/db/schema';
 import { createTestDb } from '@tools/db/test-utils';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -6,6 +10,7 @@ import type { CustomDeck } from '../data/customDecks';
 import type { FocusPassage, ParseHistory } from '../data/focusPassages';
 import type { SRSCard, StudyStats } from '../data/srs';
 import { deleteProgress, getProgress, type ProgressDb, putProgress } from './progress-store';
+import { type GreekReaderSettings, readerSettings } from './reader-settings';
 
 const USER_ID = 'user-1';
 
@@ -471,5 +476,70 @@ describe('custom decks on the shared rules (#242, #270)', () => {
     await putProgress(db, USER_ID, payload([{ ...deck, source: ROM }]));
     await putProgress(db, USER_ID, payload([deck]));
     expect((await getProgress(db, USER_ID))?.customDecks?.[0].source).toEqual(ROM);
+  });
+});
+
+describe('reader settings (#290)', () => {
+  let db: ProgressDb;
+  beforeEach(async () => {
+    db = createTestDb() as unknown as ProgressDb;
+    await db
+      .insert(users)
+      .values({ id: USER_ID, email: 'test@example.com', createdAt: new Date('2026-01-01') });
+  });
+  const base = {
+    srsStore: {},
+    studyStats: stats,
+    customDecks: [],
+    focusPassages: [],
+    parseHistory: {},
+  };
+  const at = (stamp: string, over: Partial<GreekReaderSettings> = {}): GreekReaderSettings => ({
+    ...readerSettings.defaults,
+    ...over,
+    updatedAt: stamp,
+  });
+
+  it('reads back absent when none were sent, and writes no row for them', async () => {
+    await putProgress(db, USER_ID, base);
+    expect((await getProgress(db, USER_ID))?.readerSettings).toBeUndefined();
+    expect(await db.select().from(readerSettingsTable)).toEqual([]);
+  });
+
+  it('round-trips the switches and the notices seen', async () => {
+    const sent = {
+      ...at('2026-11-28T10:00:00.000Z', { glosses: true, popupParsing: false }),
+      notices: { 'settings-moved': '2026-11-28T09:00:00.000Z' },
+    };
+    await putProgress(db, USER_ID, { ...base, readerSettings: sent });
+    expect((await getProgress(db, USER_ID))?.readerSettings).toEqual(sent);
+  });
+
+  it('keeps the later edit against a stale push, and against a push with none', async () => {
+    const newer = at('2026-11-28T10:00:00.000Z', { glosses: true });
+    await putProgress(db, USER_ID, { ...base, readerSettings: newer });
+    await putProgress(db, USER_ID, {
+      ...base,
+      readerSettings: at('2026-11-20T00:00:00.000Z', { popupGloss: false }),
+    });
+    await putProgress(db, USER_ID, base);
+    expect((await getProgress(db, USER_ID))?.readerSettings).toEqual(newer);
+  });
+
+  it('survives deleteProgress, and keeps greek.tools’ row apart from hebrew.tools’', async () => {
+    await db.insert(readerSettingsTable).values({
+      userId: USER_ID,
+      language: 'hebrew',
+      settings: JSON.stringify({ cantillation: false, updatedAt: '2026-11-01T00:00:00.000Z' }),
+      updatedAt: '2026-11-01T00:00:00.000Z',
+    });
+    const chosen = at('2026-11-28T00:00:00.000Z', { glosses: true });
+    await putProgress(db, USER_ID, { ...base, readerSettings: chosen });
+    await deleteProgress(db, USER_ID);
+    const rows = await db.select().from(readerSettingsTable);
+    expect(rows.map((r) => r.language).sort()).toEqual(['greek', 'hebrew']);
+    expect(rows.find((r) => r.language === 'hebrew')?.settings).toContain('"cantillation":false');
+    await putProgress(db, USER_ID, base);
+    expect((await getProgress(db, USER_ID))?.readerSettings).toEqual(chosen);
   });
 });

@@ -21,11 +21,13 @@ import {
   parseAttempt,
   planAttemptPush,
 } from '@tools/shared/attempt-log';
+import { syncableReaderSettings } from '@tools/shared/reader-settings';
 import { loadSRSStore, loadStats, SRS_KEY, STATS_KEY, saveSRSStore, saveStats } from '../data/srs';
 import { ATTEMPT_LOG_KEY, loadAttempts, saveAttempts } from './attempt-log';
 import { hasAuthHint } from './auth-cookie';
 import { customDeckStore } from './custom-decks';
 import { focusPassageStore } from './focus-passages';
+import { readerSettings } from './reader-settings';
 import { loadStudyStreak, STUDY_STREAK_KEY, saveStudyStreak } from './study-streak';
 import { LADDER_PROGRESS_KEY, loadLadderProgress, saveLadderProgress } from './suffix-ladder';
 import {
@@ -34,6 +36,7 @@ import {
   mergeFocusPassages,
   mergeLadderProgress,
   mergeProgress,
+  mergeReaderSettings,
   type ProgressSnapshot,
 } from './sync-merge';
 import type { AttemptsPayload, ProgressPayload } from './sync-types';
@@ -91,6 +94,9 @@ export function readLocalProgress(): ProgressSnapshot {
     // Tombstones too: they are how a deletion reaches the other devices.
     customDecks: customDeckStore.loadAll(),
     focusPassages: focusPassageStore.loadAll(),
+    // Only once a switch was flipped or a notice seen: an untouched browser's
+    // defaults are not a choice to send.
+    readerSettings: syncableReaderSettings(readerSettings.load()),
   };
 }
 
@@ -113,6 +119,12 @@ export function writeLocalProgress(snapshot: ProgressSnapshot): void {
     focusPassageStore.saveAll(
       mergeFocusPassages(focusPassageStore.loadAll(), snapshot.focusPassages),
     );
+  }
+  // Merged with what is stored now: a switch flipped while the pull was in
+  // flight must not be lost to it. This browser's side goes first.
+  if (snapshot.readerSettings) {
+    const merged = mergeReaderSettings(readerSettings.load(), snapshot.readerSettings);
+    if (merged) readerSettings.save(merged);
   }
 }
 

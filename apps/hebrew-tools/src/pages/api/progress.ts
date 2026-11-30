@@ -5,6 +5,7 @@ import { isLadderProgress } from '@tools/shared/ladder';
 import { parseStudyStreak } from '@tools/shared/study-streak';
 import type { APIRoute } from 'astro';
 import { deleteProgress, getProgress, putProgress } from '../../lib/progress-store';
+import { readerSettings as readerSettingsStore } from '../../lib/reader-settings';
 import type { ProgressPayload } from '../../lib/sync-types';
 
 export const prerender = false;
@@ -43,12 +44,16 @@ const STATS_STRING_FIELDS = ['lastStreakDate', 'lastStudyDate'] as const;
  * user-controlled and lands in typed columns, so a wrong type here is a 500 at
  * best. Returns null on any violation; the caller turns that into a 400.
  */
-function validatePayload(
-  body: unknown,
-): Pick<
-  ProgressPayload,
-  'srsStore' | 'studyStats' | 'studyStreak' | 'ladderProgress' | 'customDecks' | 'focusPassages'
-> | null {
+type ValidatedKey =
+  | 'srsStore'
+  | 'studyStats'
+  | 'studyStreak'
+  | 'ladderProgress'
+  | 'customDecks'
+  | 'focusPassages'
+  | 'readerSettings';
+
+function validatePayload(body: unknown): Pick<ProgressPayload, ValidatedKey> | null {
   if (!isRecord(body)) return null;
 
   const { srsStore, studyStats } = body;
@@ -88,6 +93,15 @@ function validatePayload(
     focusPassages = parsed;
   }
 
+  // Reader settings (#290): optional. An unknown switch is dropped and a
+  // missing one read as its default; a wrong-typed one rejects the request.
+  let readerSettings: ProgressPayload['readerSettings'];
+  if (body.readerSettings !== undefined) {
+    const parsed = readerSettingsStore.parse(body.readerSettings);
+    if (!parsed) return null;
+    readerSettings = parsed;
+  }
+
   if (!isRecord(studyStats)) return null;
   if (STATS_NUMBER_FIELDS.some((f) => typeof studyStats[f] !== 'number')) return null;
   if (STATS_STRING_FIELDS.some((f) => typeof studyStats[f] !== 'string')) return null;
@@ -115,10 +129,8 @@ function validatePayload(
     ladderProgress,
     customDecks,
     focusPassages,
-  } as unknown as Pick<
-    ProgressPayload,
-    'srsStore' | 'studyStats' | 'studyStreak' | 'ladderProgress' | 'customDecks' | 'focusPassages'
-  >;
+    readerSettings,
+  } as unknown as Pick<ProgressPayload, ValidatedKey>;
 }
 
 export const GET: APIRoute = async ({ locals }) => {

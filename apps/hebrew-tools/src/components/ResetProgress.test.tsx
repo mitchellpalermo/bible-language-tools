@@ -73,7 +73,7 @@ describe('hebrew.tools ResetProgress', () => {
     expect(panel).toHaveTextContent(/Paradigm quiz/);
     expect(panel).toHaveTextContent(/Accent-shift trainer/);
     expect(panel).toHaveTextContent(
-      'Kept: your streaks, accuracy stats, deck choices, custom decks, focus passages and suffix ladder rungs.',
+      'Kept: your streaks, accuracy stats, deck choices, custom decks, focus passages, suffix ladder rungs and reader settings.',
     );
     expect(ERASES).toHaveLength(5);
   });

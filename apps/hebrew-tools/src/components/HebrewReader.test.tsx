@@ -548,13 +548,28 @@ describe('the word popup', () => {
 
 // ─── Reading aids (#121) ──────────────────────────────────────────────────────
 
+// The aids were toolbar pills until #290 moved them into Reader settings.
+type User = ReturnType<typeof userEvent.setup>;
+
+/** The named switch in Reader settings, opening the panel first if it is shut. */
+async function settingSwitch(user: User, name: string) {
+  if (!screen.queryByTestId('reader-settings-panel')) {
+    await user.click(screen.getByRole('button', { name: 'Reader settings' }));
+  }
+  return within(screen.getByTestId('reader-settings-panel')).getByRole('switch', { name });
+}
+
+async function flip(user: User, name: string) {
+  await user.click(await settingSwitch(user, name));
+}
+
 describe('the cantillation toggle', () => {
   it('strips the accents and keeps the vowel points', async () => {
     const user = userEvent.setup();
     await renderReader();
     expect(readerText()).toHaveTextContent('בְּרֵאשִׁ֖ית');
 
-    await user.click(screen.getByRole('button', { name: 'Cantillation' }));
+    await flip(user, 'Cantillation');
     // Same word, same vowel points, no accent.
     expect(readerText()).toHaveTextContent('בְּרֵאשִׁית');
     expect(readerText().textContent).not.toContain('֖');
@@ -563,8 +578,8 @@ describe('the cantillation toggle', () => {
 
   it('starts on, because the WLC is an accented text', async () => {
     await renderReader();
-    expect(screen.getByRole('button', { name: 'Cantillation' })).toHaveAttribute(
-      'aria-pressed',
+    expect(await settingSwitch(userEvent.setup(), 'Cantillation')).toHaveAttribute(
+      'aria-checked',
       'true',
     );
   });
@@ -572,14 +587,14 @@ describe('the cantillation toggle', () => {
   it('keeps the sof pasuq, which is punctuation rather than an accent', async () => {
     const user = userEvent.setup();
     await renderReader();
-    await user.click(screen.getByRole('button', { name: 'Cantillation' }));
+    await flip(user, 'Cantillation');
     expect(readerText()).toHaveTextContent('׃');
   });
 
   it('remembers the setting for the next visit', async () => {
     const user = userEvent.setup();
     await renderReader();
-    await user.click(screen.getByRole('button', { name: 'Cantillation' }));
+    await flip(user, 'Cantillation');
     expect(JSON.parse(localStorage.getItem(READER_PREFS_KEY) as string)).toMatchObject({
       cantillation: false,
     });
@@ -595,7 +610,7 @@ describe('the cantillation toggle', () => {
   it('strips the accents in the popup too, so the two agree', async () => {
     const user = userEvent.setup();
     await renderReader();
-    await user.click(screen.getByRole('button', { name: 'Cantillation' }));
+    await flip(user, 'Cantillation');
     await user.click(within(readerText()).getAllByText('וַיְהִי')[0]);
 
     const popup = within(await screen.findByRole('dialog'));
@@ -627,14 +642,14 @@ describe('studied-word highlighting', () => {
     studyWord('430');
     const user = userEvent.setup();
     await renderReader();
-    await user.click(screen.getByRole('button', { name: 'Studied words' }));
+    await flip(user, 'Studied words');
     expect(within(readerText()).getByText('אֱלֹהִ֑ים').className).not.toContain('decoration-dotted');
   });
 
   it('remembers being turned off', async () => {
     const user = userEvent.setup();
     await renderReader();
-    await user.click(screen.getByRole('button', { name: 'Studied words' }));
+    await flip(user, 'Studied words');
     expect(JSON.parse(localStorage.getItem(READER_PREFS_KEY) as string)).toMatchObject({
       studied: false,
     });
@@ -650,8 +665,8 @@ describe('the gloss line', () => {
 
   it('is off until asked for, and costs nothing until then', async () => {
     await renderReader();
-    expect(screen.getByRole('button', { name: 'Glosses' })).toHaveAttribute(
-      'aria-pressed',
+    expect(await settingSwitch(userEvent.setup(), 'Gloss line')).toHaveAttribute(
+      'aria-checked',
       'false',
     );
     expect(screen.queryByTestId('word-gloss')).not.toBeInTheDocument();
@@ -661,7 +676,7 @@ describe('the gloss line', () => {
   it('puts a gloss under every word of the chapter, and saves the choice', async () => {
     const user = userEvent.setup();
     await renderReader();
-    await user.click(screen.getByRole('button', { name: 'Glosses' }));
+    await flip(user, 'Gloss line');
 
     await waitFor(() => expect(lines()).toContain('God, gods'));
     expect(lines()).toEqual([
@@ -713,8 +728,85 @@ describe('the gloss line', () => {
     const user = userEvent.setup();
     await renderReader();
     await waitFor(() => expect(lines()).toContain('God, gods'));
-    await user.click(screen.getByRole('button', { name: 'Glosses' }));
+    await flip(user, 'Gloss line');
     expect(screen.queryByTestId('word-gloss')).not.toBeInTheDocument();
+  });
+});
+
+// ─── Reader settings (#290) ───────────────────────────────────────────────────
+
+describe('Reader settings', () => {
+  it('opens from the toolbar and holds the text and popup switches', async () => {
+    const user = userEvent.setup();
+    await renderReader();
+    expect(screen.queryByTestId('reader-settings-panel')).not.toBeInTheDocument();
+    for (const name of ['Cantillation', 'Studied words', 'Gloss line']) {
+      expect(await settingSwitch(user, name)).toBeInTheDocument();
+    }
+    for (const name of ['Parsing', 'Gloss', 'Frequency']) {
+      expect(await settingSwitch(user, name)).toHaveAttribute('aria-checked', 'true');
+    }
+  });
+
+  it('changes an open popup in place, without closing it', async () => {
+    const user = userEvent.setup();
+    await renderReader();
+    await user.click(within(readerText()).getAllByText('וַֽיְהִי')[0]);
+    const popup = within(await screen.findByRole('dialog'));
+    expect(popup.getByText('Qal wayyiqtol 3ms')).toBeInTheDocument();
+
+    await flip(user, 'Parsing');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(popup.queryByText('Qal wayyiqtol 3ms')).not.toBeInTheDocument();
+    expect(popup.queryByText('Stem')).not.toBeInTheDocument();
+  });
+
+  it('saves a popup switch, stamped so it syncs, and reports it', async () => {
+    const user = userEvent.setup();
+    await renderReader();
+    await flip(user, 'Frequency');
+    expect(JSON.parse(localStorage.getItem(READER_PREFS_KEY) as string)).toMatchObject({
+      popupFrequency: false,
+      updatedAt: expect.any(String),
+    });
+    expect(posthog.capture).toHaveBeenCalledWith('hebrew_reader_pref_toggled', {
+      pref: 'popupFrequency',
+      on: false,
+    });
+  });
+
+  it('opens with a popup line hidden that was left hidden', async () => {
+    localStorage.setItem(READER_PREFS_KEY, JSON.stringify({ popupParsing: false }));
+    const user = userEvent.setup();
+    await renderReader();
+    await user.click(within(readerText()).getAllByText('וַֽיְהִי')[0]);
+    const popup = within(await screen.findByRole('dialog'));
+    expect(popup.queryByText('Qal wayyiqtol 3ms')).not.toBeInTheDocument();
+  });
+});
+
+describe('the "moved here" tip', () => {
+  it('points a returning reader at Reader settings until they dismiss it', async () => {
+    localStorage.setItem('hebrew-tools-reader-last', 'GEN.1');
+    const user = userEvent.setup();
+    await renderReader();
+    expect(screen.getByRole('note')).toHaveTextContent('are in Reader settings now');
+    await user.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByRole('note')).not.toBeInTheDocument();
+    const stored = JSON.parse(localStorage.getItem(READER_PREFS_KEY) as string);
+    expect(stored.notices['settings-moved']).toEqual(expect.any(String));
+    expect(stored.updatedAt).toBeUndefined();
+  });
+
+  it('also finds a reader by the settings they saved before the panel', async () => {
+    localStorage.setItem(READER_PREFS_KEY, JSON.stringify({ cantillation: false }));
+    await renderReader();
+    expect(screen.getByRole('note')).toBeInTheDocument();
+  });
+
+  it('is never shown on a first visit', async () => {
+    await renderReader();
+    expect(screen.queryByRole('note')).not.toBeInTheDocument();
   });
 });
 
@@ -747,7 +839,7 @@ describe('the legend', () => {
     studyWord('430');
     const user = userEvent.setup();
     await renderReader();
-    await user.click(screen.getByRole('button', { name: 'Studied words' }));
+    await flip(user, 'Studied words');
     expect(screen.queryByText(/studied in Flashcards/)).not.toBeInTheDocument();
   });
 });

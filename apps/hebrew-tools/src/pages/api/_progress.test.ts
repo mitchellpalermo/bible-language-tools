@@ -227,6 +227,39 @@ describe('PUT validation', () => {
     expect(vi.mocked(putProgress).mock.calls[1][2].focusPassages).toBeUndefined();
   });
 
+  it('passes reader settings through, parsed, and accepts a payload without them', async () => {
+    vi.mocked(putProgress).mockResolvedValue('server-time');
+    const readerSettings = {
+      cantillation: false,
+      popupGloss: false,
+      updatedAt: '2026-11-28T00:00:00.000Z',
+      notices: { 'settings-moved': '2026-11-28T00:00:00.000Z' },
+      unknown: true,
+    };
+    expect(
+      (await PUT(ctx({ srsStore: {}, studyStats: validStats, readerSettings }) as never)).status,
+    ).toBe(200);
+    const sent = vi.mocked(putProgress).mock.calls[0][2].readerSettings;
+    expect(sent).toMatchObject({ cantillation: false, popupGloss: false, studied: true });
+    expect(sent).not.toHaveProperty('unknown');
+
+    expect((await PUT(ctx({ srsStore: {}, studyStats: validStats }) as never)).status).toBe(200);
+    expect(vi.mocked(putProgress).mock.calls[1][2].readerSettings).toBeUndefined();
+  });
+
+  it.each([
+    ['not an object', 'on'],
+    ['a non-boolean switch', { popupParsing: 'no' }],
+    ['a non-string stamp', { updatedAt: 3 }],
+    ['notices that are not an object', { notices: ['settings-moved'] }],
+  ])('rejects reader settings that are %s with 400', async (_label, readerSettings) => {
+    const response = await PUT(
+      ctx({ srsStore: {}, studyStats: validStats, readerSettings }) as never,
+    );
+    expect(response.status).toBe(400);
+    expect(putProgress).not.toHaveBeenCalled();
+  });
+
   const passageAt = '2026-11-01T00:00:00.000Z';
   const validPassage = {
     id: 'x',

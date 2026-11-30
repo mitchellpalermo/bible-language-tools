@@ -569,3 +569,51 @@ describe('0007: where a custom deck came from', () => {
     expect(sqlite.prepare('PRAGMA integrity_check').all()).toEqual([{ integrity_check: 'ok' }]);
   });
 });
+
+describe('0008: reader settings', () => {
+  /** The database as 0007 left it, with both apps' rows in it. */
+  function at0007() {
+    const built = createTestDbAt('0007');
+    seedExistingUsers(built.sqlite);
+    return built;
+  }
+
+  it('changes no existing value, in any table, for either app', () => {
+    const { sqlite, migrateRest } = at0007();
+    const before = snapshot(sqlite);
+    const shapes = Object.fromEntries(TABLES.map((t) => [t, columns(sqlite, t)]));
+    migrateRest('0008');
+    expect(snapshot(sqlite)).toEqual(before);
+    for (const table of TABLES) expect(columns(sqlite, table), table).toEqual(shapes[table]);
+  });
+
+  it('adds an empty table keyed by user and app', () => {
+    const { sqlite, migrateRest } = at0007();
+    migrateRest('0008');
+    expect(sqlite.prepare('SELECT COUNT(*) AS n FROM reader_settings').get()).toEqual({ n: 0 });
+    expect(
+      columns(sqlite, 'reader_settings').map(({ name, notnull, pk }) => ({ name, notnull, pk })),
+    ).toEqual([
+      { name: 'user_id', notnull: 1, pk: 1 },
+      { name: 'language', notnull: 1, pk: 2 },
+      { name: 'settings', notnull: 1, pk: 0 },
+      { name: 'updated_at', notnull: 1, pk: 0 },
+    ]);
+  });
+
+  it('keeps a student’s Greek and Hebrew settings apart, and drops them with the user', () => {
+    const { sqlite, migrateRest } = at0007();
+    migrateRest('0008');
+    sqlite.pragma('foreign_keys = ON');
+    const insert = sqlite.prepare(
+      'INSERT INTO reader_settings (user_id, language, settings, updated_at) VALUES (?, ?, ?, ?)',
+    );
+    insert.run('both', 'greek', '{"glosses":true}', '2026-11-28T00:00:00.000Z');
+    insert.run('both', 'hebrew', '{"cantillation":false}', '2026-11-28T00:00:00.000Z');
+    expect(() => insert.run('both', 'greek', '{}', '2026-11-29T00:00:00.000Z')).toThrow(
+      /UNIQUE|PRIMARY/,
+    );
+    sqlite.prepare("DELETE FROM users WHERE id = 'both'").run();
+    expect(sqlite.prepare('SELECT COUNT(*) AS n FROM reader_settings').get()).toEqual({ n: 0 });
+  });
+});

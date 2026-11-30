@@ -4,6 +4,7 @@ import { isLadderProgress } from '@tools/shared/ladder';
 import { parseStudyStreak } from '@tools/shared/study-streak';
 import type { APIRoute } from 'astro';
 import { deleteProgress, getProgress, putProgress } from '../../lib/progress-store';
+import { readerSettings as readerSettingsStore } from '../../lib/reader-settings';
 import type { ProgressPayload } from '../../lib/sync-types';
 
 export const prerender = false;
@@ -48,6 +49,7 @@ function validatePayload(
   | 'focusPassages'
   | 'parseHistory'
   | 'ladderProgress'
+  | 'readerSettings'
 > | null {
   if (!isRecord(body)) return null;
 
@@ -112,8 +114,18 @@ function validatePayload(
     if (rungs.some((id) => id.length === 0 || id.length > MAX_RUNG_ID_LENGTH)) return null;
   }
 
+  // Reader settings (#290): optional. An unknown switch is dropped and a
+  // missing one read as its default; a wrong-typed one rejects the request.
+  let readerSettings: ProgressPayload['readerSettings'];
+  if (body.readerSettings !== undefined) {
+    const parsed = readerSettingsStore.parse(body.readerSettings);
+    if (!parsed) return null;
+    readerSettings = parsed;
+  }
+
   return {
     ...(body as object),
+    readerSettings,
     customDecks: decks,
     focusPassages: passages,
     parseHistory: history,
@@ -126,6 +138,7 @@ function validatePayload(
     | 'focusPassages'
     | 'parseHistory'
     | 'ladderProgress'
+    | 'readerSettings'
   >;
 }
 

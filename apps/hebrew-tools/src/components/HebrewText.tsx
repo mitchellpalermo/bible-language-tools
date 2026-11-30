@@ -23,6 +23,7 @@
  *   still takes its height, so the words either side of it stay level.
  */
 
+import { DEFAULT_POPUP_SETTINGS, type PopupSettings } from '@tools/shared/reader-settings';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -319,7 +320,16 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
  * a hole in it — `analyzeMorph` returns `null` for exactly that reason, and a
  * plausible-looking wrong parse is undetectable downstream.
  */
-function Morphemes({ word, cantillation }: { word: HebrewWord; cantillation: boolean }) {
+function Morphemes({
+  word,
+  cantillation,
+  parsing,
+}: {
+  word: HebrewWord;
+  cantillation: boolean;
+  /** Off leaves the pieces and hides what each one is. */
+  parsing: boolean;
+}) {
   const parts = analyzeWord(word);
 
   return (
@@ -330,9 +340,11 @@ function Morphemes({ word, cantillation }: { word: HebrewWord; cantillation: boo
           <Hebrew className="text-lg leading-tight">
             {cantillation ? part.text : stripCantillation(part.text)}
           </Hebrew>
-          <span className="text-xs text-text-muted text-right">
-            {part.analysis?.brief ?? part.code}
-          </span>
+          {parsing && (
+            <span className="text-xs text-text-muted text-right">
+              {part.analysis?.brief ?? part.code}
+            </span>
+          )}
         </li>
       ))}
     </ul>
@@ -342,10 +354,18 @@ function Morphemes({ word, cantillation }: { word: HebrewWord; cantillation: boo
 export function WordPopup({
   active,
   cantillation,
+  popup = DEFAULT_POPUP_SETTINGS,
   onClose,
 }: {
   active: ActiveWord;
   cantillation: boolean;
+  /**
+   * Which lines the student has turned off in Reader settings (#290). Parsing
+   * is each morpheme's parse and the stem; gloss is the gloss and the stem's
+   * senses, which are meaning too; frequency is the count. The form, the
+   * citation form, the morpheme pieces, the root and the ketiv/qere stay.
+   */
+  popup?: PopupSettings;
   onClose: () => void;
 }) {
   const { word, rect } = active;
@@ -397,13 +417,21 @@ export function WordPopup({
   const gloss = glossFor(word.lemma, { glosses, lemmas });
   const stem = stemOf(word);
   const senses = stemSenses(word.lemma, stem, glosses);
+  const isQere = word.qere !== undefined && !word.qereOnly;
+  const hasFields =
+    (popup.popupParsing && stem) ||
+    entry?.root ||
+    (popup.popupFrequency && entry) ||
+    isAramaic(word) ||
+    isQere ||
+    word.qereOnly;
   const box = popupPosition(rect, {
     width: window.innerWidth,
     scrollX: window.scrollX,
     scrollY: window.scrollY,
   });
 
-  const popup = (
+  const card = (
     <div
       dir="ltr"
       role="dialog"
@@ -435,47 +463,53 @@ export function WordPopup({
 
       {/* A name with no English gloss has its transliteration as one, and
           that is already on the line above. */}
-      {gloss && gloss !== entry?.xlit && <p className="text-sm text-text mt-2">{gloss}</p>}
+      {popup.popupGloss && gloss && gloss !== entry?.xlit && (
+        <p className="text-sm text-text mt-2">{gloss}</p>
+      )}
 
       {/* What this stem means, which is what a verb's gloss alone cannot say:
           חָזַק is "be or grow firm", and its Hiphil "make strong". */}
-      {stem && senses && (
+      {popup.popupGloss && stem && senses && (
         <p className="text-sm text-text mt-1" data-testid="stem-senses">
-          <span className="text-xs font-semibold text-text-muted me-1.5">{stem}</span>
+          {popup.popupParsing && (
+            <span className="text-xs font-semibold text-text-muted me-1.5">{stem}</span>
+          )}
           {senses.map((items) => items.join(', ')).join('; ')}
         </p>
       )}
 
-      <Morphemes word={word} cantillation={cantillation} />
+      <Morphemes word={word} cantillation={cantillation} parsing={popup.popupParsing} />
 
-      <div className="space-y-1 border-t-2 border-primary/5 pt-2">
-        {stem && <Field label="Stem">{stem}</Field>}
-        {entry?.root && (
-          <Field label="Root">
-            <Hebrew>{entry.root}</Hebrew>
-          </Field>
-        )}
-        {entry && (
-          <p className="text-xs text-text-muted">
-            {entry.count.toLocaleString()}× in the Hebrew Bible
-          </p>
-        )}
-        {isAramaic(word) && <p className="text-xs text-text-muted">Aramaic</p>}
+      {hasFields && (
+        <div className="space-y-1 border-t-2 border-primary/5 pt-2">
+          {popup.popupParsing && stem && <Field label="Stem">{stem}</Field>}
+          {entry?.root && (
+            <Field label="Root">
+              <Hebrew>{entry.root}</Hebrew>
+            </Field>
+          )}
+          {popup.popupFrequency && entry && (
+            <p className="text-xs text-text-muted">
+              {entry.count.toLocaleString()}× in the Hebrew Bible
+            </p>
+          )}
+          {isAramaic(word) && <p className="text-xs text-text-muted">Aramaic</p>}
 
-        {/* Ketiv and qere, only where they differ — which is the only case the
+          {/* Ketiv and qere, only where they differ — which is the only case the
             corpus records one at all. */}
-        {word.qere !== undefined && !word.qereOnly && (
-          <Field label="Ketiv">
-            {/* The ketiv is the consonantal text as written — unpointed, and so
+          {isQere && (
+            <Field label="Ketiv">
+              {/* The ketiv is the consonantal text as written — unpointed, and so
                 unaccented whatever the toggle says. */}
-            <Hebrew>{displayText(word)}</Hebrew>
-            <span className="mx-1">·</span>
-            <span className="font-semibold">Qere</span>{' '}
-            <Hebrew>{wordText(word, cantillation)}</Hebrew>
-          </Field>
-        )}
-        {word.qereOnly && <Field label="Qere">read, though not written</Field>}
-      </div>
+              <Hebrew>{displayText(word)}</Hebrew>
+              <span className="mx-1">·</span>
+              <span className="font-semibold">Qere</span>{' '}
+              <Hebrew>{wordText(word, cantillation)}</Hebrew>
+            </Field>
+          )}
+          {word.qereOnly && <Field label="Qere">read, though not written</Field>}
+        </div>
+      )}
 
       <a
         href="/flashcards"
@@ -486,5 +520,5 @@ export function WordPopup({
     </div>
   );
 
-  return createPortal(popup, document.body);
+  return createPortal(card, document.body);
 }
