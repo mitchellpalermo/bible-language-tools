@@ -1,4 +1,7 @@
-import ReaderSettingsPanel from '@tools/shared/components/ReaderSettingsPanel';
+import ReaderSettingsPanel, {
+  popupSettingsGroup,
+} from '@tools/shared/components/ReaderSettingsPanel';
+import { popupSettingsOf } from '@tools/shared/reader-settings';
 import { useOneTimeNotice } from '@tools/shared/use-reader-settings';
 import posthog from 'posthog-js';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -13,7 +16,6 @@ import {
 import { getStudiedLemmas } from '../data/srs';
 import {
   isReturningReader,
-  popupSettingsOf,
   type ReaderSettingKey,
   readerSettings,
   SETTINGS_MOVED_NOTICE,
@@ -274,15 +276,7 @@ function GNTReaderInner() {
                 { key: 'glosses', label: 'Gloss line', on: settings.glosses },
               ],
             },
-            {
-              title: 'Word popup',
-              description: 'What a tapped word shows',
-              items: [
-                { key: 'popupParsing', label: 'Parsing', on: settings.popupParsing },
-                { key: 'popupGloss', label: 'Gloss', on: settings.popupGloss },
-                { key: 'popupFrequency', label: 'Frequency', on: settings.popupFrequency },
-              ],
-            },
+            popupSettingsGroup(settings),
           ]}
           onToggle={(key) => toggle(key as ReaderSettingKey)}
           accent="var(--color-primary, #1D4ED8)"

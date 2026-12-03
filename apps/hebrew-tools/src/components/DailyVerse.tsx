@@ -1,3 +1,4 @@
+import { popupSettingsOf } from '@tools/shared/reader-settings';
 import { useReaderSettings } from '@tools/shared/use-reader-settings';
 import posthog from 'posthog-js';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -18,7 +19,7 @@ import {
 import { logAttempts } from '../lib/attempt-log';
 import { loadParseSettings } from '../lib/parse-settings';
 import { formatRef, hebrewNumeral } from '../lib/reader';
-import { popupSettingsOf, readerSettings } from '../lib/reader-settings';
+import { readerSettings } from '../lib/reader-settings';
 import { lemmaBase, loadStudiedLemmas } from '../lib/studied';
 import { type ParseGrade, type ParseLemma, parseVerbConcept } from '../lib/verb-parse';
 import { type VerseParseItem, verseLemmas, verseVerbs } from '../lib/verse-parse';

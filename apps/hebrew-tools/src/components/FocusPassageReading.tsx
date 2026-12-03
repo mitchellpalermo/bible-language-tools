@@ -1,9 +1,10 @@
 import type { FocusPassage, PassageVerse } from '@tools/shared/focus-passages';
+import { popupSettingsOf } from '@tools/shared/reader-settings';
 import { useReaderSettings } from '@tools/shared/use-reader-settings';
 import { useCallback, useEffect, useState } from 'react';
 import type { HebrewWord } from '../data/morphhb';
 import { formatRef } from '../lib/reader';
-import { popupSettingsOf, readerSettings } from '../lib/reader-settings';
+import { readerSettings } from '../lib/reader-settings';
 import { lemmaBase, loadStudiedLemmas } from '../lib/studied';
 import { type ActiveWord, useGlossLine, WordPopup, WordRun } from './HebrewText';
 

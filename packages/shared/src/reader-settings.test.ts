@@ -6,6 +6,7 @@ import {
   NOTICE_SHOWS,
   noticeVisit,
   parseNoticeVisits,
+  popupSettingsOf,
   syncableReaderSettings,
 } from './reader-settings';
 
@@ -211,5 +212,21 @@ describe('noticeVisit', () => {
     expect(parseNoticeVisits('{"eligible":"yes"}')).toBeNull();
     expect(parseNoticeVisits('nope')).toBeNull();
     expect(parseNoticeVisits(null)).toBeNull();
+  });
+});
+
+describe('popupSettingsOf', () => {
+  it('picks the three popup switches and leaves the text switches, stamp and notices behind', () => {
+    const settings = {
+      ...store.load(),
+      popupGloss: false,
+      updatedAt: '2026-12-03T00:00:00.000Z',
+      notices: { 'settings-moved': '2026-12-03T00:00:00.000Z' },
+    };
+    expect(popupSettingsOf(settings)).toEqual({
+      popupParsing: true,
+      popupGloss: false,
+      popupFrequency: true,
+    });
   });
 });
