@@ -21,6 +21,7 @@ import Flashcards from '../components/Flashcards';
 import FocusPassageHub from '../components/FocusPassageHub';
 import FocusPassageList from '../components/FocusPassageList';
 import FocusPassageNew from '../components/FocusPassageNew';
+import FocusPassageVocab from '../components/FocusPassageVocab';
 import GNTParseChallenge from '../components/GNTParseChallenge';
 import GNTReader from '../components/GNTReader';
 import GrammarReference from '../components/GrammarReference';
@@ -179,6 +180,29 @@ describe('hydration with the reader settings open', () => {
     expect(await hydrationErrors(<OpenReaderSettings />, { seed: seedReturningStudent })).toEqual(
       [],
     );
+  });
+});
+
+// The hub draws its tabs only once the passage is read from storage, so its own
+// case never reaches the Vocab tab. Drawn directly, the tab's first render is
+// its loading line on both sides: the study controls, the Part of speech
+// switch (seeded on) and the filters (#292) all wait on the passage's text.
+describe('hydration on a focus passage’s Vocab tab', () => {
+  it('matches its server HTML', async () => {
+    const passage = {
+      id: PASSAGE_ID,
+      book: 'JHN',
+      startChapter: 1,
+      startVerse: 1,
+      endChapter: 1,
+      endVerse: 18,
+      createdAt: '2026-10-01T00:00:00.000Z',
+    };
+    expect(
+      await hydrationErrors(<FocusPassageVocab passage={passage} />, {
+        seed: seedReturningStudent,
+      }),
+    ).toEqual([]);
   });
 });
 

@@ -1,246 +1,212 @@
-import GradeButtons from '@tools/shared/components/GradeButtons';
+// A focus passage's Vocab tab: the passage's words studied as flashcards,
+// inside the passage page (#292).
+//
+// It runs on the same parts as /flashcards: the session is
+// `useFlashcardSession`, the card is `VocabCard`, and the controls around it
+// are `FlashcardParts`. So a word reviewed here moves the same SRS card as on
+// /flashcards, and the Part of speech switch is the same stored setting. What
+// is the passage's own: which words are in play (every vocabulary word whose
+// lemma occurs in the range), filters counted over those words with the
+// frequency starting on All, the verse on reveal from the passage itself, and
+// the `focus_vocab_*` analytics names.
+
+import { checkGlossAnswer } from '@tools/shared/gloss-answer';
+import { sourceKey, useDeckSource } from '@tools/shared/use-deck-source';
+import {
+  type AnswerMode,
+  type FlashcardSessionEvent,
+  type FlashcardStorage,
+  type StudyMode,
+  useFlashcardSession,
+} from '@tools/shared/use-flashcard-session';
 import posthog from 'posthog-js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FocusPassage } from '../data/focusPassages';
-import { fetchBook } from '../data/morphgnt';
 import {
-  GRADE_QUALITY,
-  isDue,
-  isPassingGrade,
   loadSRSStore,
   loadStats,
   newCard,
-  nextSRS,
   normalizeKey,
-  REVIEW_GRADES,
-  type ReviewGrade,
-  recordReview,
-  type SRSCard,
-  STREAK_THRESHOLD,
   saveSRSStore,
   saveStats,
 } from '../data/srs';
-import { type VocabWord, vocabulary } from '../data/vocabulary';
-import { buildVocabMap, extractPassageLemmas } from '../lib/passage-deck';
+// The generated list, not `vocabulary-all`: a passage's words are found by
+// MorphGNT lemma, and a hand-kept supplement word is not one.
+import { vocabulary } from '../data/vocabulary';
+import type { VocabWord } from '../data/vocabulary-all';
+import { loadGreekSource } from '../lib/book-deck';
+import { loadFlashcardSettings, saveFlashcardSettings } from '../lib/flashcard-settings';
+import { FREQ_PRESETS, type FreqFilter, matchFreq, matchPos } from '../lib/vocab-filters';
+import DeckVerse from './DeckVerse';
+import {
+  AnswerModeToggle,
+  AnswerRow,
+  DirectionToggle,
+  FilterPanel,
+  FiltersButton,
+  FreqPresetRow,
+  KeyboardHints,
+  PartOfSpeechSwitch,
+  SessionComplete,
+  SessionFooter,
+  StatsBar,
+  StudyModeTabs,
+  VerseSwitch,
+} from './FlashcardParts';
+import VocabCard, { type Direction } from './VocabCard';
 
-type StudyMode = 'srs' | 'all';
-type Direction = 'gr-en' | 'en-gr';
+/**
+ * A passage starts on All, so a session deals every word in it. /flashcards
+ * starts on Top 100, which would hide most of a passage's words.
+ */
+export const PASSAGE_FREQ_DEFAULT: FreqFilter = 'all';
 
-function shuffle<T>(arr: T[]): T[] {
-  const a = [...arr];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
+/** The SRS store key for a word: the same key /flashcards uses. */
+const srsKey = (word: VocabWord) => normalizeKey(word.greek);
+
+const STORAGE: FlashcardStorage = {
+  loadStore: loadSRSStore,
+  saveStore: saveSRSStore,
+  loadStats,
+  saveStats,
+};
+
+/** What the student is asked to produce: the back of the card. */
+function expectedAnswer(word: VocabWord, direction: Direction): string {
+  return direction === 'gr-en' ? word.gloss : word.greek;
 }
 
-function levenshtein(a: string, b: string): number {
-  const dp: number[] = Array.from({ length: a.length + 1 }, (_, i) => i);
-  for (let j = 1; j <= b.length; j++) {
-    let prev = dp[0];
-    dp[0] = j;
-    for (let i = 1; i <= a.length; i++) {
-      const tmp = dp[i];
-      dp[i] = a[i - 1] === b[j - 1] ? prev : 1 + Math.min(prev, dp[i - 1], dp[i]);
-      prev = tmp;
-    }
+/**
+ * The analytics names this tab has always sent, kept so the passage's history
+ * stays in one series. /flashcards sends `flashcard_*`.
+ */
+function captureEvent(event: FlashcardSessionEvent) {
+  switch (event.type) {
+    case 'session_started':
+      posthog.capture('focus_vocab_session_started', {
+        deck_size: event.deckSize,
+        study_mode: event.studyMode,
+      });
+      break;
+    case 'reviewed':
+      posthog.capture('focus_vocab_reviewed', {
+        result: event.result,
+        grade: event.grade,
+        interval_days: event.intervalDays,
+      });
+      break;
+    case 'drilled':
+      posthog.capture('focus_vocab_reviewed', {
+        result: event.result,
+        study_mode: event.studyMode,
+        first_attempt: event.firstAttempt,
+      });
+      break;
+    case 'missed_added_to_review':
+      posthog.capture('focus_vocab_missed_added_to_review', {
+        count: event.count,
+        study_mode: event.studyMode,
+      });
+      break;
   }
-  return dp[a.length];
-}
-
-function checkAnswer(input: string, gloss: string): boolean {
-  const norm = (s: string) => s.toLowerCase().replace(/[()]/g, '').trim();
-  const ans = norm(input);
-  if (!ans) return false;
-  const parts = gloss.split(/[,/]/).map(norm).filter(Boolean);
-  return parts.some(
-    (p) =>
-      p === ans ||
-      (ans.length >= 4 && p.startsWith(ans)) ||
-      (p.length > 3 && levenshtein(p, ans) <= 1),
-  );
-}
-
-function buildQueue(
-  vocab: VocabWord[],
-  mode: StudyMode,
-  store: Record<string, SRSCard>,
-): VocabWord[] {
-  if (mode === 'all') return shuffle(vocab);
-  const due: VocabWord[] = [];
-  const fresh: VocabWord[] = [];
-  for (const w of vocab) {
-    const c = store[normalizeKey(w.greek)];
-    if (!c) fresh.push(w);
-    else if (isDue(c)) due.push(w);
-  }
-  return [...shuffle(due), ...shuffle(fresh)];
 }
 
 export default function FocusPassageVocab({ passage }: { passage: FocusPassage }) {
-  const [passageVocab, setPassageVocab] = useState<VocabWord[]>([]);
-  const [loading, setLoading] = useState(true);
+  // The passage's text, indexed by card: which words occur in it, and where.
+  // The same join a deck built from a passage uses (`greekKeysOf`).
+  const { text, loading } = useDeckSource(passage, loadGreekSource);
 
-  const [srsStore, setSrsStore] = useState<Record<string, SRSCard>>(() => loadSRSStore());
-  const [stats, setStats] = useState(() => loadStats());
-  const srsStoreRef = useRef(srsStore);
-  srsStoreRef.current = srsStore;
+  const passageVocab = useMemo<VocabWord[]>(
+    () => (text ? vocabulary.filter((w) => text.index.occurrencesOf(srsKey(w)).length > 0) : []),
+    [text],
+  );
 
+  // Mode / direction
   const [studyMode, setStudyMode] = useState<StudyMode>('srs');
+  const [answerMode, setAnswerMode] = useState<AnswerMode>('flip');
   const [direction, setDirection] = useState<Direction>('gr-en');
-  const [answerMode, setAnswerMode] = useState<'flip' | 'type'>('flip');
 
-  const [queue, setQueue] = useState<VocabWord[]>([]);
-  const [index, setIndex] = useState(0);
-  const [flipped, setFlipped] = useState(false);
-  const [typedAnswer, setTypedAnswer] = useState('');
-  const [answerResult, setAnswerResult] = useState<'correct' | 'incorrect' | null>(null);
-  const [sessionScore, setSessionScore] = useState({ known: 0, learning: 0 });
-  const [sessionDone, setSessionDone] = useState(false);
+  // Filters, counted over the passage's words.
+  const [freqFilter, setFreqFilter] = useState<FreqFilter>(PASSAGE_FREQ_DEFAULT);
+  const [posFilter, setPosFilter] = useState<string[]>([]);
+  const [showFilters, setShowFilters] = useState(false);
+
+  // Card face: the same stored settings as /flashcards, so the Part of speech
+  // switch turned on here is on there too. Nothing here is in a first render
+  // (the text loads after mount), so reading storage in the initializer is safe.
+  const [cardFace, setCardFace] = useState(loadFlashcardSettings);
+  const { showPartOfSpeech, showVerse } = cardFace;
+  const toggleSetting = useCallback((field: 'showPartOfSpeech' | 'showVerse') => {
+    setCardFace((prev) => {
+      const next = { ...prev, [field]: !prev[field] };
+      saveFlashcardSettings(next);
+      return next;
+    });
+  }, []);
+
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Load passage vocab
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-
-    fetchBook(passage.book)
-      .then((bookData) => {
-        if (cancelled) return;
-        const vocabMap = buildVocabMap(vocabulary);
-        const lemmaKeys = extractPassageLemmas(
-          bookData,
-          passage.startChapter,
-          passage.startVerse,
-          passage.endChapter,
-          passage.endVerse,
-          vocabMap,
-        );
-        const keySet = new Set(lemmaKeys);
-        const filtered = vocabulary.filter((w) => keySet.has(normalizeKey(w.greek)));
-        setPassageVocab(filtered);
-        setLoading(false);
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          console.error(err);
-          setLoading(false);
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    passage.book,
-    passage.startChapter,
-    passage.startVerse,
-    passage.endChapter,
-    passage.endVerse,
-  ]);
-
-  const startSession = useCallback(() => {
-    if (passageVocab.length === 0) return;
-    const q = buildQueue(passageVocab, studyMode, srsStoreRef.current);
-    setQueue(q);
-    setIndex(0);
-    setFlipped(false);
-    setTypedAnswer('');
-    setAnswerResult(null);
-    setSessionScore({ known: 0, learning: 0 });
-    setSessionDone(false);
-    posthog.capture('focus_vocab_session_started', { deck_size: q.length });
-  }, [passageVocab, studyMode]);
-
-  useEffect(() => {
-    if (passageVocab.length > 0) startSession();
-  }, [passageVocab, startSession]);
-
-  const dueCount = useMemo(
+  const filteredVocab = useMemo(
     () =>
-      passageVocab.filter((w) => {
-        const c = srsStore[normalizeKey(w.greek)];
-        return c ? isDue(c) : false;
-      }).length,
-    [passageVocab, srsStore],
-  );
-  const newCount = useMemo(
-    () => passageVocab.filter((w) => !srsStore[normalizeKey(w.greek)]).length,
-    [passageVocab, srsStore],
+      passageVocab.filter(
+        (w) => matchFreq(w.frequency, freqFilter) && matchPos(w.partOfSpeech, posFilter),
+      ),
+    [passageVocab, freqFilter, posFilter],
   );
 
-  const card = queue[index];
+  const {
+    card,
+    index,
+    queue,
+    flipped,
+    flip: handleFlip,
+    revealed,
+    typedAnswer,
+    setTypedAnswer,
+    answerResult,
+    submitTyped: handleTypeSubmit,
+    review: handleReview,
+    drill: handleDrill,
+    sessionScore,
+    sessionDone,
+    startSession,
+    finish,
+    srsStore,
+    stats,
+    dueCount,
+    newCount,
+    accuracy,
+    missedNotInReview,
+    addMissedToReview,
+    addedToReview,
+  } = useFlashcardSession<VocabWord, boolean>({
+    words: filteredVocab,
+    getKey: srsKey,
+    studyMode,
+    // The inputs that define the deck: the passage, whether its words have
+    // loaded, and the two filters. Direction, answer mode and the card face
+    // change how a card is asked, not which cards.
+    restartKey: JSON.stringify([sourceKey(passage), text !== null, freqFilter, posFilter]),
+    storage: STORAGE,
+    onEvent: captureEvent,
+    answerMode,
+    checkAnswer: (input, word) => checkGlossAnswer(input, expectedAnswer(word, direction)),
+  });
 
-  const handleReview = useCallback(
-    (grade: ReviewGrade) => {
-      if (!card) return;
-      const correct = isPassingGrade(grade);
-      if (studyMode === 'srs') {
-        setSrsStore((prev) => {
-          const k = normalizeKey(card.greek);
-          const existing = prev[k] ?? newCard(k);
-          const updated = nextSRS(existing, GRADE_QUALITY[grade]);
-          const next = { ...prev, [k]: updated };
-          saveSRSStore(next);
-          return next;
-        });
-      }
-      setStats((prev) => {
-        const next = recordReview(prev, correct);
-        saveStats(next);
-        return next;
-      });
-      setSessionScore((s) => ({
-        known: s.known + (correct ? 1 : 0),
-        learning: s.learning + (correct ? 0 : 1),
-      }));
-      if (index + 1 < queue.length) {
-        setIndex((i) => i + 1);
-        setFlipped(false);
-        setTypedAnswer('');
-        setAnswerResult(null);
-      } else {
-        setSessionDone(true);
-      }
-    },
-    [card, studyMode, index, queue.length],
-  );
-
-  const handleFlip = useCallback(() => setFlipped((f) => !f), []);
-
-  const handleTypeSubmit = useCallback(() => {
-    if (!card || answerResult !== null) return;
-    const expected = direction === 'gr-en' ? card.gloss : card.greek;
-    const correct = checkAnswer(typedAnswer, expected);
-    setAnswerResult(correct ? 'correct' : 'incorrect');
-  }, [card, direction, typedAnswer, answerResult]);
-
+  // Keep the type input focused on every new card, as /flashcards does.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new card is the trigger
   useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-      if (sessionDone) return;
-      if (answerMode === 'flip') {
-        if (e.key === ' ' || e.key === 'Enter') {
-          e.preventDefault();
-          handleFlip();
-        }
-        // 1-4 grade the card; the arrows stay as Again/Good aliases.
-        if (flipped) {
-          const byNumber = REVIEW_GRADES[Number(e.key) - 1];
-          if (byNumber) handleReview(byNumber);
-          else if (e.key === 'ArrowRight') handleReview('good');
-          else if (e.key === 'ArrowLeft') handleReview('again');
-        }
-      }
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [answerMode, flipped, sessionDone, handleFlip, handleReview]);
+    if (answerMode === 'type' && !sessionDone && answerResult === null) {
+      inputRef.current?.focus();
+    }
+  }, [answerMode, sessionDone, card, answerResult]);
 
-  useEffect(() => {
-    if (answerMode === 'type' && !sessionDone) inputRef.current?.focus();
-  }, [answerMode, sessionDone]);
+  const hasActiveFilters = freqFilter !== PASSAGE_FREQ_DEFAULT || posFilter.length > 0;
+  const clearFilters = () => {
+    setFreqFilter(PASSAGE_FREQ_DEFAULT);
+    setPosFilter([]);
+  };
+  const activePreset = FREQ_PRESETS.find((p) => p.filter === freqFilter) ?? FREQ_PRESETS[0];
 
   if (loading) {
     return <p className="text-text-muted text-center py-16">Loading vocabulary…</p>;
@@ -254,46 +220,43 @@ export default function FocusPassageVocab({ passage }: { passage: FocusPassage }
     );
   }
 
-  const front = card ? (direction === 'gr-en' ? card.greek : card.gloss) : '';
-  const back = card ? (direction === 'gr-en' ? card.gloss : card.greek) : '';
-  const expectedAnswer = card ? (direction === 'gr-en' ? card.gloss : card.greek) : '';
-
   if (sessionDone) {
-    const total = sessionScore.known + sessionScore.learning;
-    const pct = total > 0 ? Math.round((sessionScore.known / total) * 100) : 0;
     return (
-      <div className="text-center space-y-4 py-12">
-        <div className="text-7xl font-bold" style={{ color: 'var(--color-grape)' }}>
-          {pct}%
-        </div>
-        <h2 className="text-2xl font-bold text-text">Session Complete</h2>
-        <p className="text-text-muted">
-          {sessionScore.known} got it · {sessionScore.learning} still learning
-        </p>
-        <button
-          onClick={startSession}
-          className="px-5 py-2.5 bg-grape text-white rounded-lg hover:opacity-90 font-semibold shadow-sm"
-        >
-          Study Again
-        </button>
-      </div>
+      <SessionComplete
+        studyMode={studyMode}
+        sessionScore={sessionScore}
+        caughtUp={dueCount === 0 && newCount === 0}
+        addedToReview={addedToReview}
+        missedNotInReview={missedNotInReview.length}
+        onAddMissed={addMissedToReview}
+        onStudyAgain={startSession}
+        onStudyAll={() => setStudyMode('all')}
+      />
     );
   }
 
   if (!card) {
     return (
       <div className="text-center py-16 space-y-4">
-        <p className="text-text-muted">
+        <p className="text-lg text-text-muted">
           {studyMode === 'srs'
-            ? 'No cards due — all caught up!'
+            ? "You're all caught up — no cards due for review."
             : 'No cards match the current filters.'}
         </p>
         {studyMode === 'srs' && (
           <button
             onClick={() => setStudyMode('all')}
-            className="px-5 py-2.5 bg-grape text-white rounded-lg hover:opacity-90 font-semibold"
+            className="px-5 py-2.5 bg-grape text-white rounded-lg hover:opacity-90 transition-opacity font-semibold shadow-sm"
           >
-            Study all anyway
+            Study ahead anyway
+          </button>
+        )}
+        {studyMode !== 'srs' && hasActiveFilters && (
+          <button
+            onClick={clearFilters}
+            className="px-5 py-2.5 border-2 border-gray-200 rounded-lg hover:bg-gray-50 transition-colors font-medium"
+          >
+            Clear filters
           </button>
         )}
       </div>
@@ -302,216 +265,98 @@ export default function FocusPassageVocab({ passage }: { passage: FocusPassage }
 
   return (
     <div className="space-y-4">
-      {/* Controls */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex gap-1 bg-white border border-indigo-100 p-1 rounded-xl shadow-sm">
-          {(['srs', 'all'] as StudyMode[]).map((m) => (
-            <button
-              key={m}
-              onClick={() => setStudyMode(m)}
-              className={`px-3 py-1.5 rounded-lg text-sm font-semibold transition-all ${
-                studyMode === m
-                  ? 'bg-grape text-white shadow-sm'
-                  : 'text-text-muted hover:text-text'
-              }`}
-            >
-              {m === 'srs' ? 'SRS Review' : 'Study All'}
-            </button>
-          ))}
-        </div>
+        <StudyModeTabs studyMode={studyMode} onChange={setStudyMode} />
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex gap-1 bg-white border border-indigo-100 p-1 rounded-xl shadow-sm">
-            {(['gr-en', 'en-gr'] as Direction[]).map((d) => (
-              <button
-                key={d}
-                onClick={() => setDirection(d)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
-                  direction === d
-                    ? 'bg-grape text-white shadow-sm'
-                    : 'text-text-muted hover:text-text'
-                }`}
-              >
-                {d === 'gr-en' ? 'Gr → En' : 'En → Gr'}
-              </button>
-            ))}
-          </div>
-          <div className="flex gap-1 bg-white border border-indigo-100 p-1 rounded-xl shadow-sm">
-            {(['flip', 'type'] as const).map((m) => (
-              <button
-                key={m}
-                onClick={() => setAnswerMode(m)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
-                  answerMode === m
-                    ? 'bg-grape text-white shadow-sm'
-                    : 'text-text-muted hover:text-text'
-                }`}
-              >
-                {m === 'flip' ? 'Flip' : 'Type'}
-              </button>
-            ))}
-          </div>
+          <DirectionToggle direction={direction} onChange={setDirection} />
+          <AnswerModeToggle answerMode={answerMode} onChange={setAnswerMode} />
+          <PartOfSpeechSwitch
+            checked={showPartOfSpeech}
+            onChange={() => toggleSetting('showPartOfSpeech')}
+          />
+          <VerseSwitch
+            checked={showVerse}
+            onChange={() => toggleSetting('showVerse')}
+            title="Show a verse from the passage with the answer."
+          />
+          <FiltersButton
+            label={freqFilter !== 'all' ? activePreset.label : 'Filters'}
+            active={hasActiveFilters}
+            open={showFilters}
+            onClick={() => setShowFilters((f) => !f)}
+          />
         </div>
       </div>
 
-      {/* Stats */}
-      <div className="bg-bg-card rounded-2xl border-2 border-indigo-100 px-4 py-2.5 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm text-text-muted">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            {studyMode === 'srs' ? (
-              <>
-                <span>
-                  Due: <strong className="text-grape">{dueCount}</strong>
-                </span>
-                <span className="text-indigo-200">|</span>
-                <span>
-                  New: <strong className="text-primary">{newCount}</strong>
-                </span>
-                <span className="text-indigo-200">|</span>
-              </>
-            ) : (
-              <>
-                <span>
-                  Card:{' '}
-                  <strong className="text-grape">
-                    {index + 1}/{queue.length}
-                  </strong>
-                </span>
-                <span className="text-indigo-200">|</span>
-              </>
-            )}
-            <span>
-              Today:{' '}
-              <strong className="text-text">
-                {Math.min(stats.cardsStudiedToday, STREAK_THRESHOLD)}/{STREAK_THRESHOLD}
-              </strong>
-            </span>
-          </div>
-          <span className="text-xs shrink-0 font-medium">
-            <span className="text-jade">✓ {sessionScore.known}</span>
-            {' · '}
-            <span className="text-coral">✗ {sessionScore.learning}</span>
-          </span>
-        </div>
-      </div>
+      <FreqPresetRow value={freqFilter} onChange={setFreqFilter} words={passageVocab} />
 
-      {/* Card */}
-      <div
-        onClick={answerMode === 'flip' && !flipped ? handleFlip : undefined}
-        className={`bg-bg-card rounded-2xl shadow-md border-2 border-indigo-100 px-4 py-6 sm:px-10 sm:py-8 text-center select-none min-h-[200px] flex flex-col items-center justify-center transition-all ${
-          answerMode === 'flip' && !flipped
-            ? 'cursor-pointer hover:shadow-lg hover:border-grape/30'
-            : ''
-        }`}
-      >
-        <p
-          className="leading-tight"
-          style={{
-            fontSize: direction === 'gr-en' ? '3rem' : '1.8rem',
-            fontFamily: direction === 'gr-en' ? 'var(--font-greek)' : 'var(--font-sans)',
-            fontWeight: direction === 'gr-en' ? '700' : '600',
-            color: direction === 'gr-en' ? 'var(--color-greek)' : 'var(--color-text)',
-          }}
-        >
-          {front}
-        </p>
-        {direction === 'gr-en' && (
-          <p className="text-text-muted text-sm mt-2 uppercase tracking-wide text-xs">
-            {card.partOfSpeech}
-          </p>
-        )}
-
-        {answerMode === 'flip' && !flipped && (
-          <p className="text-text-muted/60 text-xs mt-6">
-            <span className="sm:hidden">tap to reveal</span>
-            <span className="hidden sm:inline">click or press space to reveal</span>
-          </p>
-        )}
-
-        {answerMode === 'flip' && flipped && (
-          <div className="mt-4 pt-4 border-t-2 border-indigo-50 w-full text-center">
-            <p
-              className="leading-tight"
-              style={{
-                fontSize: direction === 'en-gr' ? '3rem' : '1.8rem',
-                fontFamily: direction === 'en-gr' ? 'var(--font-greek)' : 'var(--font-sans)',
-                fontWeight: direction === 'en-gr' ? '700' : '600',
-                color: direction === 'en-gr' ? 'var(--color-greek)' : 'var(--color-text)',
-              }}
-            >
-              {back}
-            </p>
-          </div>
-        )}
-
-        {answerMode === 'type' && answerResult === null && (
-          <div className="mt-6 flex flex-col sm:flex-row gap-2 w-full max-w-sm">
-            <input
-              ref={inputRef}
-              type="text"
-              value={typedAnswer}
-              onChange={(e) => setTypedAnswer(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') handleTypeSubmit();
-              }}
-              placeholder={
-                direction === 'gr-en' ? 'Type the English gloss…' : 'Type the Greek word…'
-              }
-              className="flex-1 px-3 py-2.5 border-2 border-indigo-100 rounded-xl focus:border-grape focus:outline-none text-base sm:text-sm"
-              autoComplete="off"
-              spellCheck={false}
-            />
-            <button
-              onClick={handleTypeSubmit}
-              className="px-4 py-2.5 bg-grape text-white rounded-xl hover:opacity-90 text-sm font-semibold"
-            >
-              Check
-            </button>
-          </div>
-        )}
-
-        {answerMode === 'type' && answerResult !== null && (
-          <div
-            className={`mt-4 px-4 py-3 rounded-xl w-full max-w-sm text-center border-2 ${
-              answerResult === 'correct' ? 'bg-jade/5 border-jade/30' : 'bg-coral/5 border-coral/30'
-            }`}
-          >
-            {answerResult === 'correct' ? (
-              <p className="font-bold" style={{ color: 'var(--color-jade)' }}>
-                Correct!
-              </p>
-            ) : (
-              <>
-                <p className="font-bold" style={{ color: 'var(--color-coral)' }}>
-                  Not quite
-                </p>
-                <p className="text-text-muted text-sm mt-1">
-                  Answer: <span className="font-semibold text-text">{expectedAnswer}</span>
-                </p>
-              </>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* Action buttons */}
-      {/* All four grades in both modes — auto-checking a typed answer says
-          whether the spelling matched, not how hard the recall was. */}
-      {((answerMode === 'flip' && flipped) || (answerMode === 'type' && answerResult !== null)) && (
-        <GradeButtons
-          card={srsStore[normalizeKey(card.greek)] ?? newCard(normalizeKey(card.greek))}
-          onGrade={handleReview}
+      {showFilters && (
+        <FilterPanel
+          words={passageVocab}
+          freqFilter={freqFilter}
+          onFreqChange={setFreqFilter}
+          posFilter={posFilter}
+          onPosChange={setPosFilter}
+          matchCount={filteredVocab.length}
+          hasActiveFilters={hasActiveFilters}
+          onClear={clearFilters}
         />
       )}
 
-      <div className="flex justify-center pt-1">
-        <button
-          onClick={startSession}
-          className="text-sm text-text-muted hover:text-grape font-medium"
-        >
-          Restart session
-        </button>
-      </div>
+      <StatsBar
+        studyMode={studyMode}
+        dueCount={dueCount}
+        newCount={newCount}
+        sessionScore={sessionScore}
+        index={index}
+        queueLength={queue.length}
+        stats={stats}
+        accuracy={accuracy}
+      />
+
+      <VocabCard
+        card={card}
+        direction={direction}
+        answerMode={answerMode}
+        flipped={flipped}
+        revealed={revealed}
+        onFlip={handleFlip}
+        showPartOfSpeech={showPartOfSpeech}
+        back={expectedAnswer(card, direction)}
+        typed={{
+          value: typedAnswer,
+          onChange: setTypedAnswer,
+          onSubmit: handleTypeSubmit,
+          result: answerResult,
+          inputRef,
+        }}
+      />
+
+      {/* The word in the passage (#267). Part of the answer, so only once
+          revealed. Keyed by card, so the next card starts on its own first
+          occurrence. */}
+      {revealed && showVerse && text && (
+        <DeckVerse
+          key={srsKey(card)}
+          text={text}
+          occurrences={text.index.occurrencesOf(srsKey(card))}
+          headword={card.greek}
+        />
+      )}
+
+      {revealed && (
+        <AnswerRow
+          studyMode={studyMode}
+          card={srsStore[srsKey(card)] ?? newCard(srsKey(card))}
+          onGrade={handleReview}
+          onDrill={handleDrill}
+        />
+      )}
+
+      <KeyboardHints answerMode={answerMode} studyMode={studyMode} />
+
+      <SessionFooter studyMode={studyMode} onRestart={startSession} onFinish={finish} />
     </div>
   );
 }
