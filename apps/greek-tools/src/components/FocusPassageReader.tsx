@@ -1,8 +1,8 @@
+import { popupSettingsOf } from '@tools/shared/reader-settings';
 import { useCallback, useEffect, useState } from 'react';
 import type { FocusPassage } from '../data/focusPassages';
 import { fetchBook, type MorphBook, type MorphWord } from '../data/morphgnt';
 import { getStudiedLemmas } from '../data/srs';
-import { popupSettingsOf } from '../lib/reader-settings';
 import { useGreekReaderSettings } from '../lib/use-reader-settings';
 import { type ActiveWord, WordPopup, WordToken } from './GreekText';
 

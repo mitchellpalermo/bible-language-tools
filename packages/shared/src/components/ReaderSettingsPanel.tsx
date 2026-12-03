@@ -21,6 +21,7 @@
 // is meant to change that popup in place, not close it.
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import type { PopupSettings } from '../reader-settings';
 import ToggleSwitch from './ToggleSwitch';
 
 export interface ReaderSettingItem {
@@ -37,6 +38,22 @@ export interface ReaderSettingGroup {
   /** One line under the title. */
   description?: string;
   items: ReaderSettingItem[];
+}
+
+/**
+ * The "Word popup" group, the same on both sites: what a tapped word shows.
+ * An app puts its own text switches in a group before it.
+ */
+export function popupSettingsGroup(settings: PopupSettings): ReaderSettingGroup {
+  return {
+    title: 'Word popup',
+    description: 'What a tapped word shows',
+    items: [
+      { key: 'popupParsing', label: 'Parsing', on: settings.popupParsing },
+      { key: 'popupGloss', label: 'Gloss', on: settings.popupGloss },
+      { key: 'popupFrequency', label: 'Frequency', on: settings.popupFrequency },
+    ],
+  };
 }
 
 /** The panel's width wherever the viewport has room for it. */

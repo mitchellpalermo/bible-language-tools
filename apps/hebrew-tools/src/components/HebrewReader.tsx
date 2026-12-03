@@ -1,6 +1,8 @@
 import ReaderSettingsPanel, {
+  popupSettingsGroup,
   type ReaderSettingGroup,
 } from '@tools/shared/components/ReaderSettingsPanel';
+import { popupSettingsOf } from '@tools/shared/reader-settings';
 import { useOneTimeNotice } from '@tools/shared/use-reader-settings';
 import posthog from 'posthog-js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -16,7 +18,6 @@ import {
 import { DEFAULT_REF, formatRef, hebrewNumeral, parseRef } from '../lib/reader';
 import {
   isReturningReader,
-  popupSettingsOf,
   type ReaderPrefKey,
   type ReaderPrefs,
   readerSettings,
@@ -423,15 +424,7 @@ export function settingsGroups(prefs: ReaderPrefs): ReaderSettingGroup[] {
         { key: 'glosses', label: 'Gloss line', on: prefs.glosses },
       ],
     },
-    {
-      title: 'Word popup',
-      description: 'What a tapped word shows',
-      items: [
-        { key: 'popupParsing', label: 'Parsing', on: prefs.popupParsing },
-        { key: 'popupGloss', label: 'Gloss', on: prefs.popupGloss },
-        { key: 'popupFrequency', label: 'Frequency', on: prefs.popupFrequency },
-      ],
-    },
+    popupSettingsGroup(prefs),
   ];
 }
 

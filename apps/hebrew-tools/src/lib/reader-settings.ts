@@ -69,12 +69,3 @@ export function isReturningReader(): boolean {
     return false;
   }
 }
-
-/** The popup's three switches, picked out of the settings. */
-export function popupSettingsOf(prefs: ReaderPrefs): PopupSettings {
-  return {
-    popupParsing: prefs.popupParsing,
-    popupGloss: prefs.popupGloss,
-    popupFrequency: prefs.popupFrequency,
-  };
-}

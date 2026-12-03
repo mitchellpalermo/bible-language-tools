@@ -55,12 +55,3 @@ export function isReturningReader(): boolean {
     return false;
   }
 }
-
-/** The popup's three switches, picked out of the settings. */
-export function popupSettingsOf(settings: GreekReaderSettings): PopupSettings {
-  return {
-    popupParsing: settings.popupParsing,
-    popupGloss: settings.popupGloss,
-    popupFrequency: settings.popupFrequency,
-  };
-}

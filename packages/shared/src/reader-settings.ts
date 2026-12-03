@@ -87,6 +87,18 @@ export const DEFAULT_POPUP_SETTINGS: PopupSettings = {
   popupFrequency: true,
 };
 
+/**
+ * The popup's three switches, picked out of an app's settings. Each word popup
+ * takes these alone, so it never sees the app's text switches.
+ */
+export function popupSettingsOf(settings: PopupSettings): PopupSettings {
+  return {
+    popupParsing: settings.popupParsing,
+    popupGloss: settings.popupGloss,
+    popupFrequency: settings.popupFrequency,
+  };
+}
+
 /** Longest `updatedAt` accepted from storage or a request body. An ISO string is 24. */
 const MAX_STAMP_LENGTH = 40;
 

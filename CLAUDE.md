@@ -86,7 +86,7 @@ import NumberToggle from '@tools/shared/components/NumberToggle';
 | `@tools/shared/today` | Today's Session (#184): `buildTodayPlan` (fill a time budget, due before weak before new), `canStartNext` and `createActiveClock` (the budget while it runs), `summarizeSession`. See "Today's Session" below |
 | `@tools/shared/study-streak` | `createStudyStreak(storageKey)` — days with a finished Today session — and `mergeStudyStreak` for sync |
 | `@tools/shared/components/TodaySession` | `BudgetPicker` (20 / 45 / 90 minutes) and `SessionSummaryCard` (React) |
-| `@tools/shared/reader-settings` | Reader settings (#290): `createReaderSettings(storageKey, textDefaults)` (the popup's parsing, gloss and frequency switches plus an app's own text switches), `mergeReaderSettings`, `syncableReaderSettings`, and the one-time notices (`markNotice`, `noticeVisit`, `NOTICE_SHOWS`). See "Reader settings" below |
+| `@tools/shared/reader-settings` | Reader settings (#290): `createReaderSettings(storageKey, textDefaults)` (the popup's parsing, gloss and frequency switches plus an app's own text switches), `mergeReaderSettings`, `syncableReaderSettings`, `popupSettingsOf`, and the one-time notices (`markNotice`, `noticeVisit`, `NOTICE_SHOWS`). See "Reader settings" below |
 | `@tools/shared/use-reader-settings` | `useReaderSettings(store, onToggle?)` and `useOneTimeNotice({ store, id, isReturning, markNotice })` |
 | `@tools/shared/test/hydration` | `hydrationErrors(ui, { seed })` — test helper: server-render with storage hidden, seed, hydrate, return every mismatch React reports |
 | `@tools/shared/apple-sign-in` | Sign in with Apple's settings and client secret: `readAppleConfig(env)` (null unless all four `APPLE_*` values are set), `resolveAppleCredentials(env)` for the auth route, the ES256 signing and its per-isolate cache. See "Sign in with Apple" below |
@@ -110,7 +110,7 @@ import NumberToggle from '@tools/shared/components/NumberToggle';
 | `@tools/shared/components/InlineParseQuiz` | The parse quiz drawn under a verse being read: both apps' `/daily`. The rounds, the target word for the page to highlight, scrolling into view, Close quiz and the results; the app passes its own question, feedback and grading (React) |
 | `@tools/shared/components/StepDrill` | `StepList` (the step row; locked steps stay visible) and `RuleFeedback` (a miss names the rule and links to it) (React) |
 | `@tools/shared/components/Ladder` | `LadderRungList` — the rungs in order, locked ones visible with what opens them and an "Open anyway" button (React) |
-| `@tools/shared/components/ReaderSettingsPanel` | The readers' "Reader settings" button and its panel of switches, in groups, with an optional one-time notice under the button (React; inline-styled, accent passed in) |
+| `@tools/shared/components/ReaderSettingsPanel` | The readers' "Reader settings" button and its panel of switches, in groups (`popupSettingsGroup` is the Word popup group both sites show), with an optional one-time notice under the button (React; inline-styled, accent passed in) |
 | `@tools/shared/components/ToggleSwitch` | Labelled on/off switch — `role="switch"`, app accent passed in (React) |
 | `@tools/shared/components/NumberToggle` | Sg/Pl pill toggle (mobile only) |
 | `@tools/shared/components/EndingsToggle` | Full forms / Endings only toggle |

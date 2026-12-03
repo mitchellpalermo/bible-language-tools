@@ -7,6 +7,7 @@ import ReaderSettingsPanel, {
   PANEL_MARGIN,
   PANEL_WIDTH,
   panelBox,
+  popupSettingsGroup,
   type ReaderSettingGroup,
 } from './ReaderSettingsPanel';
 
@@ -189,5 +190,21 @@ describe('the notice', () => {
       280 - PANEL_MARGIN * 2,
     );
     expect(panelBox({ left: 900, right: 1000 }, 900, 1280, NOTICE_WIDTH).width).toBe(NOTICE_WIDTH);
+  });
+});
+
+describe('popupSettingsGroup', () => {
+  it('is the Word popup group, its switches in order and set from the settings', () => {
+    expect(
+      popupSettingsGroup({ popupParsing: true, popupGloss: false, popupFrequency: true }),
+    ).toEqual({
+      title: 'Word popup',
+      description: 'What a tapped word shows',
+      items: [
+        { key: 'popupParsing', label: 'Parsing', on: true },
+        { key: 'popupGloss', label: 'Gloss', on: false },
+        { key: 'popupFrequency', label: 'Frequency', on: true },
+      ],
+    });
   });
 });

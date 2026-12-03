@@ -1,3 +1,4 @@
+import { popupSettingsOf } from '@tools/shared/reader-settings';
 import posthog from 'posthog-js';
 import { useCallback, useEffect, useState } from 'react';
 import { fetchDailyDoseVerse } from '../data/dailyDose';
@@ -13,7 +14,6 @@ import { getStudiedLemmas } from '../data/srs';
 import { logAttempts } from '../lib/attempt-log';
 import { extractVerseVerbs, type GNTParseItem, type GNTParseResult } from '../lib/gnt-parse';
 import { dailyParseConcept } from '../lib/parse-attempts';
-import { popupSettingsOf } from '../lib/reader-settings';
 import { useGreekReaderSettings } from '../lib/use-reader-settings';
 import ErrorBoundary from './ErrorBoundary';
 import { type ActiveWord, WordPopup, WordToken } from './GreekText';
