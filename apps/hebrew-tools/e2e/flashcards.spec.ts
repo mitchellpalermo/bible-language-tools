@@ -6,6 +6,12 @@ import { expect, type Page, test } from '@playwright/test';
 // typing without taking that focus. Marking and filter rules are covered by
 // the unit and component tests.
 
+/** Open the Study options panel (#295), where the settings are, if it is closed. */
+async function openOptions(page: Page) {
+  const options = page.getByRole('button', { name: /^Study options/ });
+  if ((await options.getAttribute('aria-expanded')) !== 'true') await options.click();
+}
+
 /**
  * Narrow the deck to one known card, כָּתַב "he wrote", through the filters:
  * the root כתב has two words, and only the citation form carries a frequency,
@@ -15,14 +21,13 @@ import { expect, type Page, test } from '@playwright/test';
 async function dealKatav(page: Page) {
   await page.goto('/flashcards');
   await page.getByRole('button', { name: 'Study All' }).click();
-  await page.getByRole('button', { name: 'Toggle filters' }).click();
+  await openOptions(page);
   const filters = page.getByRole('region', { name: 'Filters' });
   await filters.getByRole('textbox', { name: 'Find a root' }).click();
   await page.keyboard.type('kTb');
   await filters.getByRole('button', { name: /^כתב/ }).click();
   await page.getByRole('button', { name: /^100–499/ }).click();
   await expect(page.getByTestId('card-progress')).toHaveText('1/1');
-  await page.getByRole('button', { name: 'Toggle filters' }).click();
 }
 
 test('types a Hebrew answer, checks it, then answers the card', async ({ page }) => {

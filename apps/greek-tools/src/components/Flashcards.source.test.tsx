@@ -5,6 +5,7 @@
 
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { closeStudyOptions, openStudyOptions } from '@tools/shared/test/study-options';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { saveCustomDecks } from '../data/customDecks';
 import { fetchBook, type MorphWord } from '../data/morphgnt';
@@ -189,9 +190,11 @@ describe('the verse on reveal (#267)', () => {
     const user = userEvent.setup();
     seed();
     await revealFirst(user);
+    openStudyOptions();
     await act(async () => {
       await user.click(screen.getByRole('switch', { name: 'Verse' }));
     });
+    closeStudyOptions();
     await act(async () => {
       await user.keyboard(' ');
     });
@@ -205,6 +208,7 @@ describe('the verse on reveal (#267)', () => {
     const user = userEvent.setup();
     seed(null);
     await pickDeck(user);
+    openStudyOptions();
     expect(screen.queryByRole('switch', { name: 'Verse' })).toBeNull();
   });
 });

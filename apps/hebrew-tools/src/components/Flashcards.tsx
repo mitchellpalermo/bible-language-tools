@@ -1,6 +1,8 @@
 import DeckBuilder from '@tools/shared/components/DeckBuilder';
 import DrillButtons from '@tools/shared/components/DrillButtons';
 import GradeButtons from '@tools/shared/components/GradeButtons';
+import ScrollIntoView from '@tools/shared/components/ScrollIntoView';
+import StudyOptions from '@tools/shared/components/StudyOptions';
 import ToggleSwitch from '@tools/shared/components/ToggleSwitch';
 import { type CustomDeck, deckRestartPart, findDeck } from '@tools/shared/custom-decks';
 import { describeSource } from '@tools/shared/deck-source';
@@ -97,6 +99,13 @@ export const FREQ_FILTERS: { filter: FreqFilter; label: string }[] = [
 
 export { GENDER_LABELS } from './VocabCard';
 
+const ACCENT = 'var(--color-primary, #15803D)';
+
+/** A frequency band as the Study options summary names it. */
+function freqLabel(filter: FreqFilter): string {
+  return `Frequency ${FREQ_FILTERS.find((f) => f.filter === filter)?.label ?? filter}`;
+}
+
 // Chapter statistics are derived from static vocabulary data, so they're
 // computed once at module scope rather than on every render.
 const CHAPTER_STATS = Object.fromEntries(
@@ -155,7 +164,6 @@ function FlashcardsInner() {
 
   // Part of speech and root. They narrow whichever deck is selected.
   const [filters, setFilters] = useState<CardFilters>(NO_FILTERS);
-  const [showFilters, setShowFilters] = useState(false);
 
   // The on-screen Hebrew keypad, for a typed Hebrew answer.
   const keypad = useKeypad();
@@ -388,6 +396,7 @@ function FlashcardsInner() {
   };
 
   const hasCardFilters = hasFilters(filters);
+  const filterCount = filters.partsOfSpeech.length + filters.roots.length;
 
   // ─── Session complete screen ─────────────────────────────────────────────────
 
@@ -713,29 +722,39 @@ function FlashcardsInner() {
         </div>
       )}
 
-      {/* ── Top controls bar ──────────────────────────────────────────────── */}
-      {/* Same order as greek.tools: study mode, then direction, answer mode,
-          the card face, and the filters. */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        {/* Study mode */}
-        <div className="flex gap-1 bg-white border border-primary/10 p-1 rounded-xl shadow-sm">
-          {STUDY_MODES.map(({ mode, label }) => (
-            <button
-              type="button"
-              key={mode}
-              onClick={() => setStudyMode(mode)}
-              aria-pressed={studyMode === mode}
-              className={`px-3 py-1.5 rounded-lg text-sm font-semibold transition-all ${
-                studyMode === mode
-                  ? 'bg-primary text-white shadow-sm'
-                  : 'text-text-muted hover:text-text'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
+      {/* ── Study mode, and the settings folded behind one button (#295) ── */}
+      {/* Folded so the answer row stays near the card on a phone. The closed
+          button says what is set. The deck rows above stay as they were. */}
+      <StudyOptions
+        accent={ACCENT}
+        leading={
+          <div className="flex gap-1 bg-white border border-primary/10 p-1 rounded-xl shadow-sm">
+            {STUDY_MODES.map(({ mode, label }) => (
+              <button
+                type="button"
+                key={mode}
+                onClick={() => setStudyMode(mode)}
+                aria-pressed={studyMode === mode}
+                className={`px-3 py-1.5 rounded-lg text-sm font-semibold transition-all ${
+                  studyMode === mode
+                    ? 'bg-primary text-white shadow-sm'
+                    : 'text-text-muted hover:text-text'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        }
+        summary={[
+          DIRECTIONS.find((d) => d.id === direction)?.label,
+          answerMode === 'flip' ? 'Flip' : 'Type',
+          showPartOfSpeech && 'Part of speech on front',
+          customDeck?.source && !showVerse && 'No verse',
+          !customDeck && textbookId === null && freqFilter !== 'all' && freqLabel(freqFilter),
+          filterCount > 0 && `${filterCount} ${filterCount === 1 ? 'filter' : 'filters'}`,
+        ]}
+      >
         <div className="flex flex-wrap items-center gap-2">
           {/* Direction */}
           <fieldset className={SEGMENT_GROUP}>
@@ -796,57 +815,12 @@ function FlashcardsInner() {
               />
             </div>
           )}
-
-          {/* Filters toggle */}
-          <button
-            type="button"
-            onClick={() => setShowFilters((open) => !open)}
-            aria-label="Toggle filters"
-            aria-expanded={showFilters}
-            className={`px-3 py-1.5 rounded-xl text-sm border-2 font-semibold transition-colors ${
-              hasCardFilters
-                ? 'border-primary text-primary bg-primary/5'
-                : showFilters
-                  ? 'border-gray-300 text-text bg-gray-50'
-                  : 'border-gray-200 text-text-muted hover:border-primary/40'
-            }`}
-          >
-            Filters{hasCardFilters ? ' ●' : ''}
-          </button>
         </div>
-      </div>
 
-      {/* ── Filter panel ──────────────────────────────────────────────────── */}
-      {showFilters && (
-        <FlashcardFilters
-          deckWords={deckWords}
-          filters={filters}
-          onChange={setFilters}
-          matchCount={matchedWords.length}
-        />
-      )}
-
-      {/* A direction that cannot ask the whole deck says so, and why. */}
-      {leftOut.length > 0 && (
-        <p className="text-xs text-text-muted" data-testid="direction-note">
-          {leftOut.length} {leftOut.length === 1 ? 'word is' : 'words are'} left out: the gloss
-          quotes the Hebrew it translates.
-        </p>
-      )}
-
-      {/* ── Frequency bands, or what the deck is ──────────────────────────── */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        {/* Frequency filter — only applies to the whole-vocabulary deck */}
-        {customDeck ? (
-          <p className="text-sm text-text-muted">
-            {filteredVocab.length} words &middot; {customDeck.name}
-          </p>
-        ) : textbookId !== null ? (
-          <p className="text-sm text-text-muted">
-            {filteredVocab.length} words &middot; {describeChapters(textbookId, selection.chapters)}
-          </p>
-        ) : (
-          <>
+        {/* Frequency bands narrow only the whole vocabulary: a textbook or
+            custom deck is already a deliberate set. */}
+        {!customDeck && textbookId === null && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             <span className="text-xs font-bold text-text-muted uppercase tracking-wider shrink-0">
               Frequency
             </span>
@@ -872,9 +846,37 @@ function FlashcardsInner() {
                 </button>
               );
             })}
-          </>
+          </div>
         )}
-      </div>
+
+        <FlashcardFilters
+          deckWords={deckWords}
+          filters={filters}
+          onChange={setFilters}
+          matchCount={matchedWords.length}
+        />
+      </StudyOptions>
+
+      {/* A direction that cannot ask the whole deck says so, and why. */}
+      {leftOut.length > 0 && (
+        <p className="text-xs text-text-muted" data-testid="direction-note">
+          {leftOut.length} {leftOut.length === 1 ? 'word is' : 'words are'} left out: the gloss
+          quotes the Hebrew it translates.
+        </p>
+      )}
+
+      {/* ── What the deck is ──────────────────────────────────────────────── */}
+      {customDeck ? (
+        <p className="text-sm text-text-muted">
+          {filteredVocab.length} words &middot; {customDeck.name}
+        </p>
+      ) : (
+        textbookId !== null && (
+          <p className="text-sm text-text-muted">
+            {filteredVocab.length} words &middot; {describeChapters(textbookId, selection.chapters)}
+          </p>
+        )
+      )}
 
       {/* ── Stats bar ─────────────────────────────────────────────────────── */}
       <div className="bg-bg-card rounded-2xl border-2 border-primary/10 px-4 py-2.5 shadow-sm">
@@ -989,15 +991,20 @@ function FlashcardsInner() {
           button stays live whether or not the typed answer matched. Checking
           says whether the spelling was right, not how hard the recall was,
           and the student is the one who knows. */}
-      {revealed &&
-        (studyMode === 'srs' ? (
-          <GradeButtons
-            card={srsStore[srsKey(card)] ?? newCard(srsKey(card))}
-            onGrade={handleReview}
-          />
-        ) : (
-          <DrillButtons onAnswer={handleDrill} />
-        ))}
+      {/* It mounts on reveal, and is scrolled into view then if it is off
+          screen (#295): on a phone it sits below the fold. */}
+      {revealed && (
+        <ScrollIntoView>
+          {studyMode === 'srs' ? (
+            <GradeButtons
+              card={srsStore[srsKey(card)] ?? newCard(srsKey(card))}
+              onGrade={handleReview}
+            />
+          ) : (
+            <DrillButtons onAnswer={handleDrill} />
+          )}
+        </ScrollIntoView>
+      )}
 
       {/* ── Keyboard hints (desktop only) ────────────────────────────────── */}
       <p className="hidden sm:block text-xs text-text-muted text-center">

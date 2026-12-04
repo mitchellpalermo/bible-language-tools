@@ -13,6 +13,7 @@
 
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { openStudyOptions } from '@tools/shared/test/study-options';
 import posthog from 'posthog-js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadSRSStore, loadStats, newCard, normalizeKey } from '../data/srs';
@@ -41,8 +42,9 @@ function _getPresetButton(label: string) {
   return screen.getByRole('button', { name: new RegExp(label, 'i') });
 }
 
-function getFiltersToggle() {
-  return screen.getByRole('button', { name: /toggle filters/i });
+/** The closed Study options button's line: what is set (#295). */
+function summary() {
+  return screen.getByTestId('study-options-summary').textContent;
 }
 
 // ─── FREQ_PRESETS constant ────────────────────────────────────────────────────
@@ -72,6 +74,7 @@ describe('FREQ_PRESETS', () => {
 describe('Preset selector', () => {
   it('renders all five preset buttons', () => {
     renderFlashcards();
+    openStudyOptions();
     for (const preset of FREQ_PRESETS) {
       // Use a broad regex that matches the label text
       const buttons = screen.getAllByRole('button', {
@@ -83,12 +86,14 @@ describe('Preset selector', () => {
 
   it('shows a "Preset" label', () => {
     renderFlashcards();
+    openStudyOptions();
     expect(screen.getByText(/^preset$/i)).toBeInTheDocument();
   });
 
   it('marks the default preset (Top 100) as active via aria-pressed', () => {
     renderFlashcards();
     // Find all preset buttons and check aria-pressed
+    openStudyOptions();
     const presetSection = screen.getByText(/^preset$/i).parentElement!;
     const topBtn = within(presetSection)
       .getAllByRole('button')
@@ -99,6 +104,7 @@ describe('Preset selector', () => {
 
   it('marks non-active presets as aria-pressed=false', () => {
     renderFlashcards();
+    openStudyOptions();
     const presetSection = screen.getByText(/^preset$/i).parentElement!;
     const allBtn = within(presetSection)
       .getAllByRole('button')
@@ -112,6 +118,7 @@ describe('Preset selector', () => {
 describe('Default preset behavior', () => {
   it('initializes with Top 100 preset active', () => {
     renderFlashcards();
+    openStudyOptions();
     const presetSection = screen.getByText(/^preset$/i).parentElement!;
     const buttons = within(presetSection).getAllByRole('button');
     const active = buttons.filter((b) => b.getAttribute('aria-pressed') === 'true');
@@ -119,10 +126,9 @@ describe('Default preset behavior', () => {
     expect(active[0].textContent).toContain('Top 100');
   });
 
-  it('filter badge shows Top 100 preset by default', () => {
+  it('the Study options line names Top 100 by default', () => {
     renderFlashcards();
-    const badge = getFiltersToggle();
-    expect(badge.textContent).toContain('Top 100');
+    expect(summary()).toBe('Greek → English · Flip · Top 100');
   });
 });
 
@@ -132,6 +138,8 @@ describe('Selecting a preset', () => {
   it('activates the clicked preset and deactivates others', async () => {
     const user = userEvent.setup();
     renderFlashcards();
+
+    openStudyOptions();
 
     const presetSection = screen.getByText(/^preset$/i).parentElement!;
     const allBtn = within(presetSection)
@@ -150,9 +158,11 @@ describe('Selecting a preset', () => {
     expect(topBtn).toHaveAttribute('aria-pressed', 'false');
   });
 
-  it('filter badge updates to show the selected preset name', async () => {
+  it('the Study options line names the selected preset', async () => {
     const user = userEvent.setup();
     renderFlashcards();
+
+    openStudyOptions();
 
     const presetSection = screen.getByText(/^preset$/i).parentElement!;
     const midBtn = within(presetSection)
@@ -163,13 +173,14 @@ describe('Selecting a preset', () => {
       await user.click(midBtn);
     });
 
-    const badge = getFiltersToggle();
-    expect(badge.textContent).toContain('101–300');
+    expect(summary()).toContain('101–300');
   });
 
-  it('filter badge shows "Filters" when All preset is selected', async () => {
+  it('the Study options line names no band when All is selected', async () => {
     const user = userEvent.setup();
     renderFlashcards();
+
+    openStudyOptions();
 
     const presetSection = screen.getByText(/^preset$/i).parentElement!;
     const allBtn = within(presetSection)
@@ -180,8 +191,7 @@ describe('Selecting a preset', () => {
       await user.click(allBtn);
     });
 
-    const badge = getFiltersToggle();
-    expect(badge.textContent).toMatch(/^filters$/i);
+    expect(summary()).toBe('Greek → English · Flip');
   });
 });
 
@@ -194,6 +204,7 @@ describe('Frequency band scoping', () => {
     expect(expected).toBeGreaterThan(0);
     // The count rendered next to the preset button should match
     renderFlashcards();
+    openStudyOptions();
     const presetSection = screen.getByText(/^preset$/i).parentElement!;
     const topBtn = within(presetSection)
       .getAllByRole('button')
@@ -204,6 +215,7 @@ describe('Frequency band scoping', () => {
   it('101–300 preset shows count for 100–499 occurrences band', () => {
     const expected = vocabulary.filter((w) => w.frequency >= 100 && w.frequency < 500).length;
     renderFlashcards();
+    openStudyOptions();
     const presetSection = screen.getByText(/^preset$/i).parentElement!;
     const btn = within(presetSection)
       .getAllByRole('button')
@@ -213,6 +225,7 @@ describe('Frequency band scoping', () => {
 
   it('All preset does not show a word count', () => {
     renderFlashcards();
+    openStudyOptions();
     const presetSection = screen.getByText(/^preset$/i).parentElement!;
     const allBtn = within(presetSection)
       .getAllByRole('button')
@@ -224,10 +237,8 @@ describe('Frequency band scoping', () => {
 // ─── Combinability with POS filter ────────────────────────────────────────────
 
 describe('Combinability with POS filter', () => {
-  async function openFilters(user: ReturnType<typeof userEvent.setup>) {
-    await act(async () => {
-      await user.click(getFiltersToggle());
-    });
+  async function openFilters(_user: ReturnType<typeof userEvent.setup>) {
+    openStudyOptions();
   }
 
   it('POS filter remains active when changing preset', async () => {
@@ -244,6 +255,7 @@ describe('Combinability with POS filter', () => {
     });
 
     // Change preset to All
+    openStudyOptions();
     const presetSection = screen.getByText(/^preset$/i).parentElement!;
     const allBtn = within(presetSection)
       .getAllByRole('button')
@@ -257,7 +269,7 @@ describe('Combinability with POS filter', () => {
     expect(nounBtnAfter).toHaveClass('bg-grape');
   });
 
-  it('filter badge shows ● when both preset and POS filter are active', async () => {
+  it('the Study options line counts a POS filter beside the preset', async () => {
     const user = userEvent.setup();
     renderFlashcards();
 
@@ -267,16 +279,15 @@ describe('Combinability with POS filter', () => {
       await user.click(nounBtn);
     });
 
-    const badge = getFiltersToggle();
-    expect(badge.textContent).toContain('●');
-    expect(badge.textContent).toContain('Top 100'); // preset still active
+    expect(summary()).toBe('Greek → English · Flip · Top 100 · 1 filter');
   });
 
-  it('filter badge shows ● with "Filters" when only POS filter is active', async () => {
+  it('the Study options line counts a POS filter on its own', async () => {
     const user = userEvent.setup();
     renderFlashcards();
 
     // First switch to All preset
+    openStudyOptions();
     const presetSection = screen.getByText(/^preset$/i).parentElement!;
     const allBtn = within(presetSection)
       .getAllByRole('button')
@@ -292,8 +303,7 @@ describe('Combinability with POS filter', () => {
       await user.click(nounBtn);
     });
 
-    const badge = getFiltersToggle();
-    expect(badge.textContent).toMatch(/filters.*●/i);
+    expect(summary()).toBe('Greek → English · Flip · 1 filter');
   });
 });
 
@@ -304,10 +314,7 @@ describe('Reset behavior', () => {
     const user = userEvent.setup();
     renderFlashcards();
 
-    // Open filter panel
-    await act(async () => {
-      await user.click(getFiltersToggle());
-    });
+    openStudyOptions();
 
     // Clear filters button should be visible (Top 100 is active by default)
     const clearBtn = screen.getByRole('button', { name: /clear filters/i });
@@ -316,6 +323,7 @@ describe('Reset behavior', () => {
     });
 
     // Preset should now be All
+    openStudyOptions();
     const presetSection = screen.getByText(/^preset$/i).parentElement!;
     const allBtn = within(presetSection)
       .getAllByRole('button')
@@ -409,7 +417,7 @@ describe('Custom deck integration', () => {
     expect(deckBtn).toHaveAttribute('aria-pressed', 'false');
   });
 
-  it('filter badge shows ● when a custom deck is active', async () => {
+  it('the Study options line drops the band while a custom deck is the deck', async () => {
     const user = userEvent.setup();
     seedDecks([
       { id: 'deck-1', name: 'Week 1', wordKeys: ['καί'], createdAt: '2026-01-01T00:00:00.000Z' },
@@ -422,37 +430,8 @@ describe('Custom deck integration', () => {
     await act(async () => {
       await user.click(deckBtn);
     });
-    expect(getFiltersToggle().textContent).toContain('●');
-  });
-
-  it('opening deck builder closes filter panel', async () => {
-    const user = userEvent.setup();
-    renderFlashcards();
-    // Open filter panel first
-    await act(async () => {
-      await user.click(getFiltersToggle());
-    });
-    expect(screen.getByText(/frequency \(occurrences/i)).toBeInTheDocument();
-    // Open deck builder
-    await act(async () => {
-      await user.click(screen.getByRole('button', { name: /manage custom decks/i }));
-    });
-    expect(screen.queryByText(/frequency \(occurrences/i)).not.toBeInTheDocument();
-  });
-
-  it('opening filter panel closes deck builder', async () => {
-    const user = userEvent.setup();
-    renderFlashcards();
-    // Open deck builder first
-    await act(async () => {
-      await user.click(screen.getByRole('button', { name: /manage custom decks/i }));
-    });
-    expect(screen.getByText(/no custom decks yet/i)).toBeInTheDocument();
-    // Open filter panel
-    await act(async () => {
-      await user.click(getFiltersToggle());
-    });
-    expect(screen.queryByText(/no custom decks yet/i)).not.toBeInTheDocument();
+    // A custom deck is studied whole; its chip shows it is on.
+    expect(summary()).toBe('Greek → English · Flip');
   });
 
   it('deck builder panel is visible when Manage is clicked', async () => {
@@ -560,6 +539,7 @@ describe('Card study flow', () => {
     const user = userEvent.setup();
     renderFlashcards();
     // Switch to type mode
+    openStudyOptions();
     const typeBtn = screen.getByRole('button', { name: /^type$/i });
     await act(async () => {
       await user.click(typeBtn);
@@ -571,6 +551,7 @@ describe('Card study flow', () => {
   it('shows correct/incorrect feedback in type mode', async () => {
     const user = userEvent.setup();
     renderFlashcards();
+    openStudyOptions();
     const typeBtn = screen.getByRole('button', { name: /^type$/i });
     await act(async () => {
       await user.click(typeBtn);
@@ -594,6 +575,7 @@ describe('Card study flow', () => {
   it('shows keyboard shortcut hint in type mode', async () => {
     const user = userEvent.setup();
     renderFlashcards();
+    openStudyOptions();
     const typeBtn = screen.getByRole('button', { name: /^type$/i });
     await act(async () => {
       await user.click(typeBtn);
@@ -712,11 +694,13 @@ describe('Card study flow', () => {
   it('shows en-gr direction when toggled', async () => {
     const user = userEvent.setup();
     renderFlashcards();
+    openStudyOptions();
     const enGrBtn = screen.getByRole('button', { name: /english → greek/i });
     await act(async () => {
       await user.click(enGrBtn);
     });
     // In en-gr mode the input placeholder changes
+    openStudyOptions();
     const typeBtn = screen.getByRole('button', { name: /^type$/i });
     await act(async () => {
       await user.click(typeBtn);
@@ -739,6 +723,7 @@ describe('Card study flow', () => {
   it('type mode: grading Again after an incorrect answer advances the card', async () => {
     const user = userEvent.setup();
     renderFlashcards();
+    openStudyOptions();
     const typeBtn = screen.getByRole('button', { name: /^type$/i });
     await act(async () => {
       await user.click(typeBtn);
@@ -763,6 +748,7 @@ describe('Card study flow', () => {
   it('type mode: a wrong typed answer still offers every grade', async () => {
     const user = userEvent.setup();
     renderFlashcards();
+    openStudyOptions();
     const typeBtn = screen.getByRole('button', { name: /^type$/i });
     await act(async () => {
       await user.click(typeBtn);
@@ -812,6 +798,7 @@ describe('Card study flow', () => {
     await act(async () => {
       await user.click(deckBtn);
     });
+    openStudyOptions();
     const typeBtn = screen.getByRole('button', { name: /^type$/i });
     await act(async () => {
       await user.click(typeBtn);
@@ -923,6 +910,7 @@ describe('part of speech', () => {
   }
 
   function toggle() {
+    openStudyOptions();
     return screen.getByRole('switch', { name: 'Part of speech' });
   }
 
@@ -962,6 +950,7 @@ describe('part of speech', () => {
     const pos = dealtPartOfSpeech();
     const card = getCard();
 
+    openStudyOptions();
     await user.click(screen.getByRole('button', { name: 'Type' }));
     await user.type(screen.getByRole('textbox'), 'definitely not the gloss');
     await user.click(screen.getByRole('button', { name: 'Check' }));
@@ -1003,6 +992,7 @@ describe('part of speech', () => {
     const user = userEvent.setup();
     renderFlashcards();
     await user.click(toggle());
+    openStudyOptions();
     await user.click(screen.getByRole('button', { name: 'English → Greek' }));
 
     const card = getCard();
@@ -1068,6 +1058,7 @@ async function answer(user: User, which: 'missed' | 'got it') {
 }
 
 async function switchToTyping(user: User) {
+  openStudyOptions();
   await user.click(screen.getByRole('button', { name: 'Type' }));
 }
 
@@ -1221,6 +1212,7 @@ describe('typed answers in a drill', () => {
   it('marks English → Greek against the Greek word', async () => {
     const user = userEvent.setup();
     await startOnDeck(user, 'Study All');
+    openStudyOptions();
     await user.click(screen.getByRole('button', { name: 'English → Greek' }));
     await switchToTyping(user);
     await typeAndCheck(user, dealtWord().greek);
@@ -1313,7 +1305,7 @@ describe('restarting the session', () => {
     await answer(user, 'got it');
     const before = sessionStarts();
 
-    await user.click(getFiltersToggle());
+    openStudyOptions();
     await user.click(screen.getByRole('button', { name: /^conjunction/i }));
 
     expect(sessionStarts()).toBe(before + 1);
@@ -1326,6 +1318,7 @@ describe('restarting the session', () => {
     await answer(user, 'got it');
     const before = sessionStarts();
 
+    openStudyOptions();
     await user.click(screen.getByRole('button', { name: 'English → Greek' }));
     await switchToTyping(user);
 

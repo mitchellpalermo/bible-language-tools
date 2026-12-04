@@ -36,22 +36,15 @@ import { vocabulary } from '../data/vocabulary';
 import type { VocabWord } from '../data/vocabulary-all';
 import { loadGreekSource } from '../lib/book-deck';
 import { loadFlashcardSettings, saveFlashcardSettings } from '../lib/flashcard-settings';
-import { FREQ_PRESETS, type FreqFilter, matchFreq, matchPos } from '../lib/vocab-filters';
+import { type FreqFilter, matchFreq, matchPos } from '../lib/vocab-filters';
 import DeckVerse from './DeckVerse';
 import {
-  AnswerModeToggle,
   AnswerRow,
-  DirectionToggle,
-  FilterPanel,
-  FiltersButton,
-  FreqPresetRow,
   KeyboardHints,
-  PartOfSpeechSwitch,
   SessionComplete,
   SessionFooter,
   StatsBar,
-  StudyModeTabs,
-  VerseSwitch,
+  StudyOptionsPanel,
 } from './FlashcardParts';
 import VocabCard, { type Direction } from './VocabCard';
 
@@ -129,7 +122,6 @@ export default function FocusPassageVocab({ passage }: { passage: FocusPassage }
   // Filters, counted over the passage's words.
   const [freqFilter, setFreqFilter] = useState<FreqFilter>(PASSAGE_FREQ_DEFAULT);
   const [posFilter, setPosFilter] = useState<string[]>([]);
-  const [showFilters, setShowFilters] = useState(false);
 
   // Card face: the same stored settings as /flashcards, so the Part of speech
   // switch turned on here is on there too. Nothing here is in a first render
@@ -206,7 +198,6 @@ export default function FocusPassageVocab({ passage }: { passage: FocusPassage }
     setFreqFilter(PASSAGE_FREQ_DEFAULT);
     setPosFilter([]);
   };
-  const activePreset = FREQ_PRESETS.find((p) => p.filter === freqFilter) ?? FREQ_PRESETS[0];
 
   if (loading) {
     return <p className="text-text-muted text-center py-16">Loading vocabulary…</p>;
@@ -265,44 +256,31 @@ export default function FocusPassageVocab({ passage }: { passage: FocusPassage }
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <StudyModeTabs studyMode={studyMode} onChange={setStudyMode} />
-
-        <div className="flex flex-wrap items-center gap-2">
-          <DirectionToggle direction={direction} onChange={setDirection} />
-          <AnswerModeToggle answerMode={answerMode} onChange={setAnswerMode} />
-          <PartOfSpeechSwitch
-            checked={showPartOfSpeech}
-            onChange={() => toggleSetting('showPartOfSpeech')}
-          />
-          <VerseSwitch
-            checked={showVerse}
-            onChange={() => toggleSetting('showVerse')}
-            title="Show a verse from the passage with the answer."
-          />
-          <FiltersButton
-            label={freqFilter !== 'all' ? activePreset.label : 'Filters'}
-            active={hasActiveFilters}
-            open={showFilters}
-            onClick={() => setShowFilters((f) => !f)}
-          />
-        </div>
-      </div>
-
-      <FreqPresetRow value={freqFilter} onChange={setFreqFilter} words={passageVocab} />
-
-      {showFilters && (
-        <FilterPanel
-          words={passageVocab}
-          freqFilter={freqFilter}
-          onFreqChange={setFreqFilter}
-          posFilter={posFilter}
-          onPosChange={setPosFilter}
-          matchCount={filteredVocab.length}
-          hasActiveFilters={hasActiveFilters}
-          onClear={clearFilters}
-        />
-      )}
+      {/* Study mode, and the settings folded behind one button (#295), as on
+          /flashcards. */}
+      <StudyOptionsPanel
+        studyMode={studyMode}
+        onStudyModeChange={setStudyMode}
+        direction={direction}
+        onDirectionChange={setDirection}
+        answerMode={answerMode}
+        onAnswerModeChange={setAnswerMode}
+        showPartOfSpeech={showPartOfSpeech}
+        onTogglePartOfSpeech={() => toggleSetting('showPartOfSpeech')}
+        verse={{
+          checked: showVerse,
+          onChange: () => toggleSetting('showVerse'),
+          title: 'Show a verse from the passage with the answer.',
+        }}
+        words={passageVocab}
+        freqFilter={freqFilter}
+        onFreqChange={setFreqFilter}
+        posFilter={posFilter}
+        onPosChange={setPosFilter}
+        matchCount={filteredVocab.length}
+        hasActiveFilters={hasActiveFilters}
+        onClear={clearFilters}
+      />
 
       <StatsBar
         studyMode={studyMode}

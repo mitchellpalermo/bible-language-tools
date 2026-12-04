@@ -10,6 +10,7 @@
 
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { closeStudyOptions, openStudyOptions } from '@tools/shared/test/study-options';
 import posthog from 'posthog-js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadSRSStore, loadStats } from '../data/srs';
@@ -64,6 +65,7 @@ const hebrewField = () => screen.getByLabelText('Your answer in Hebrew') as HTML
 
 describe('typed answers', () => {
   async function typeMode(user: User) {
+    openStudyOptions();
     await user.click(press('Type'));
     return screen.getByLabelText('Your answer in English');
   }
@@ -75,6 +77,7 @@ describe('typed answers', () => {
     const field = await typeMode(user);
     expect(field).toHaveFocus();
     expect(screen.queryByText('tap to reveal')).not.toBeInTheDocument();
+    openStudyOptions();
     expect(press('Type')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText(/check answer/)).toBeInTheDocument();
   });
@@ -146,7 +149,9 @@ describe('typed answers', () => {
     render(<Flashcards />);
     await studyAll(user);
     const before = getCard().querySelector('p[dir="rtl"]')?.textContent;
+    openStudyOptions();
     await user.click(press('Type'));
+    openStudyOptions();
     await user.click(press('Flip'));
     expect(getCard().querySelector('p[dir="rtl"]')?.textContent).toBe(before);
     expect(progress()).toBe(`1/${vocabulary.length}`);
@@ -157,13 +162,16 @@ describe('typed answers', () => {
 
 describe('directions', () => {
   async function typeHebrew(user: User) {
+    openStudyOptions();
     await user.click(press('English → Hebrew'));
+    openStudyOptions();
     await user.click(press('Type'));
     return hebrewField();
   }
 
   it('starts on Hebrew → English', () => {
     render(<Flashcards />);
+    openStudyOptions();
     expect(press('Hebrew → English')).toHaveAttribute('aria-pressed', 'true');
   });
 
@@ -171,12 +179,15 @@ describe('directions', () => {
     pickDeck(DAVAR);
     const user = userEvent.setup();
     render(<Flashcards />);
+    openStudyOptions();
     await user.click(press('English → Hebrew'));
 
     expect(screen.getByTestId('card-prompt')).toHaveTextContent(DAVAR.gloss);
     expect(screen.queryByText(DAVAR.hebrew)).not.toBeInTheDocument();
     // The front is the gloss, so there is no part of speech to show on it.
+    openStudyOptions();
     await user.click(screen.getByRole('switch', { name: 'Part of speech' }));
+    closeStudyOptions();
     expect(screen.queryByText(DAVAR.partOfSpeech)).not.toBeInTheDocument();
 
     await user.click(getCard());
@@ -281,12 +292,14 @@ describe('directions', () => {
     pickDeck(DAVAR);
     const user = userEvent.setup();
     render(<Flashcards />);
+    openStudyOptions();
     const group = within(screen.getByRole('group', { name: 'Direction' }));
     expect(group.getAllByRole('button').map((b) => b.textContent)).toEqual([
       'Hebrew → English',
       'English → Hebrew',
     ]);
 
+    openStudyOptions();
     await user.click(press('English → Hebrew'));
     expect(screen.queryByText(DAVAR.transliteration as string)).not.toBeInTheDocument();
     await user.click(getCard());
@@ -303,9 +316,11 @@ describe('directions', () => {
     await user.click(press(/got it/i));
     expect(progress()).toBe('2/5');
 
+    openStudyOptions();
     await user.click(press('English → Hebrew'));
     expect(progress()).toBe('2/5');
     expect(screen.queryByTestId('direction-note')).not.toBeInTheDocument();
+    openStudyOptions();
     await user.click(press('Hebrew → English'));
     expect(progress()).toBe('2/5');
   });
@@ -314,8 +329,10 @@ describe('directions', () => {
     pickDeck(DAVAR);
     const user = userEvent.setup();
     render(<Flashcards />);
+    openStudyOptions();
     await user.click(press('Type'));
     await user.type(screen.getByLabelText('Your answer in English'), 'wor');
+    openStudyOptions();
     await user.click(press('English → Hebrew'));
     expect(hebrewField().value).toBe('');
   });
@@ -332,6 +349,7 @@ describe('directions', () => {
       const user = userEvent.setup();
       render(<Flashcards />);
       await studyAll(user);
+      openStudyOptions();
       await user.click(press('English → Hebrew'));
       expect(progress()).toBe('1/1');
       expect(screen.getByTestId('direction-note')).toHaveTextContent('1 word is left out');
@@ -341,6 +359,7 @@ describe('directions', () => {
       pickDeck(quoted);
       const user = userEvent.setup();
       render(<Flashcards />);
+      openStudyOptions();
       await user.click(press('English → Hebrew'));
       expect(screen.getByText('No word in this deck can be asked from its gloss.')).toBeTruthy();
       await user.click(press('Back to Hebrew → English'));
@@ -356,7 +375,9 @@ describe('directions', () => {
       await user.click(press(/got it/i));
       expect(progress()).toBe('2/3');
 
+      openStudyOptions();
       await user.click(press('Type'));
+      openStudyOptions();
       await user.click(press('English → Hebrew'));
       // Two of the three can be asked from their gloss: a different deck.
       expect(progress()).toBe('1/2');
@@ -381,17 +402,18 @@ describe('part-of-speech and root filters', () => {
 
   async function openFilters(user: User) {
     await studyAll(user);
-    await user.click(press('Toggle filters'));
+    openStudyOptions();
   }
 
-  it('is closed until asked for', async () => {
+  it('is folded into Study options, closed until asked for', async () => {
     const user = userEvent.setup();
     render(<Flashcards />);
+    const options = press(/^Study options/);
     expect(screen.queryByRole('region', { name: 'Filters' })).not.toBeInTheDocument();
-    await user.click(press('Toggle filters'));
-    expect(press('Toggle filters')).toHaveAttribute('aria-expanded', 'true');
+    await user.click(options);
+    expect(options).toHaveAttribute('aria-expanded', 'true');
     expect(panel().getByText(`${vocabulary.length}`)).toBeInTheDocument();
-    await user.click(press('Toggle filters'));
+    await user.click(options);
     expect(screen.queryByRole('region', { name: 'Filters' })).not.toBeInTheDocument();
   });
 
@@ -405,8 +427,10 @@ describe('part-of-speech and root filters', () => {
     await user.click(chip(`verb (${verbs})`));
     expect(chip(`verb (${verbs})`)).toHaveAttribute('aria-pressed', 'true');
     expect(total()).toBe(verbs);
-    expect(press('Toggle filters')).toHaveTextContent('Filters ●');
+    // The closed button says a filter is on.
+    expect(screen.getByTestId('study-options-summary')).toHaveTextContent('1 filter');
     // The display switch is a different control and is untouched.
+    openStudyOptions();
     expect(screen.getByRole('switch', { name: 'Part of speech' })).toHaveAttribute(
       'aria-checked',
       'false',
@@ -503,7 +527,7 @@ describe('part-of-speech and root filters', () => {
     await user.click(getCard());
     await user.click(press(/got it/i));
     expect(progress()).toMatch(/^2\//);
-    await user.click(press('Toggle filters'));
+    openStudyOptions();
     expect(progress()).toMatch(/^2\//);
     await user.click(chip(/^noun/));
     expect(progress()).toMatch(/^1\//);
@@ -525,7 +549,7 @@ describe('part-of-speech and root filters', () => {
     pickDeck(DAVAR, MELEK, KATAV);
     const user = userEvent.setup();
     render(<Flashcards />);
-    await user.click(press('Toggle filters'));
+    openStudyOptions();
     await user.click(chip(/^verb/));
     await user.type(panel().getByLabelText('Find a root'), 'mlk');
     await user.click(chip(/^מלך/));

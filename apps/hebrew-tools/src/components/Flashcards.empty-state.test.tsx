@@ -9,6 +9,7 @@
 
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { openStudyOptions } from '@tools/shared/test/study-options';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { vocabulary as stubVocabulary } from '../data/vocabulary';
 import Flashcards from './Flashcards';
@@ -58,6 +59,7 @@ describe('Flashcards empty filter state', () => {
     render(<Flashcards />);
     await user.click(screen.getByRole('button', { name: 'Study All' }));
 
+    openStudyOptions();
     await user.click(screen.getByRole('button', { name: /^<100/ }));
     expect(screen.getByText(/no cards match the current filter/i)).toBeInTheDocument();
   });
@@ -67,6 +69,7 @@ describe('Flashcards empty filter state', () => {
     render(<Flashcards />);
     await user.click(screen.getByRole('button', { name: 'Study All' }));
 
+    openStudyOptions();
     await user.click(screen.getByRole('button', { name: /^<100/ }));
     await user.click(screen.getByRole('button', { name: /clear filter/i }));
     expect(screen.queryByText(/no cards match the current filter/i)).not.toBeInTheDocument();

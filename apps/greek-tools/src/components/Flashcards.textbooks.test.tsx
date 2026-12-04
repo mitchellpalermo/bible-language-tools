@@ -9,6 +9,7 @@
 
 import { render, screen, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
+import { openStudyOptions } from '@tools/shared/test/study-options';
 import posthog from 'posthog-js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TEXTBOOKS, wordsInChapters } from '../data/textbooks';
@@ -33,7 +34,10 @@ beforeEach(() => {
 // The chip carries the book's word count; the picker's summary button does not start with one.
 const textbookChip = () =>
   screen.getByRole('button', { name: new RegExp(`^${BOOK.shortTitle}\\s*\\(\\d+\\)$`) });
-const presetRow = () => screen.getByText(/^preset$/i).parentElement as HTMLElement;
+const presetRow = () => {
+  openStudyOptions();
+  return screen.getByText(/^preset$/i).parentElement as HTMLElement;
+};
 const cardFront = () => document.querySelector('p.leading-tight')?.textContent ?? '';
 const sessionStarts = () =>
   vi.mocked(posthog.capture).mock.calls.filter(([name]) => name === 'flashcard_session_started');
@@ -120,9 +124,9 @@ describe('studying a chapter', () => {
     const user = userEvent.setup();
     await studyTextbook(user, 1, 2, 3);
 
-    expect(screen.getByRole('button', { expanded: true })).toHaveTextContent(
-      `Ch. 1–3 · ${chapter(1, 2, 3).length} words`,
-    );
+    expect(
+      screen.getByRole('button', { name: /^Beginning with NT Greek/, expanded: true }),
+    ).toHaveTextContent(`Ch. 1–3 · ${chapter(1, 2, 3).length} words`);
     expect(screen.getByTestId('card-progress')).toHaveTextContent(`1/${chapter(1, 2, 3).length}`);
   });
 
@@ -146,7 +150,10 @@ describe('with the other filters', () => {
 
     expect(screen.getByTestId('card-progress')).toHaveTextContent(`1/${chapter(22).length}`);
     expect(presetRow()).toHaveAttribute('hidden');
-    expect(screen.getByRole('button', { name: /toggle filters/i })).toHaveTextContent('Filters ●');
+    // The Study options line names no band either: none narrows a chapter.
+    expect(screen.getByTestId('study-options-summary')).toHaveTextContent(
+      /^Greek → English · Flip$/,
+    );
   });
 
   it('is narrowed by the part-of-speech filter', async () => {
@@ -156,20 +163,20 @@ describe('with the other filters', () => {
     expect(nouns.length).toBeGreaterThan(0);
     expect(nouns.length).toBeLessThan(chapter(4).length);
 
-    await user.click(screen.getByRole('button', { name: /toggle filters/i }));
+    openStudyOptions();
     await user.click(screen.getByRole('button', { name: /^noun/ }));
 
     expect(screen.getByTestId('card-progress')).toHaveTextContent(`1/${nouns.length}`);
-    expect(screen.getByRole('button', { expanded: true })).toHaveTextContent(
-      `Ch. 4 · ${nouns.length} words`,
-    );
+    expect(
+      screen.getByRole('button', { name: /^Beginning with NT Greek/, expanded: true }),
+    ).toHaveTextContent(`Ch. 4 · ${nouns.length} words`);
     expect(screen.getByText(/^Frequency/).parentElement).toHaveAttribute('hidden');
   });
 
   it('"Clear filters" leaves the textbook too', async () => {
     const user = userEvent.setup();
     await studyTextbook(user, 4);
-    await user.click(screen.getByRole('button', { name: /toggle filters/i }));
+    openStudyOptions();
     await user.click(screen.getByRole('button', { name: 'Clear filters' }));
 
     expect(textbookChip()).toHaveAttribute('aria-pressed', 'false');
@@ -180,7 +187,7 @@ describe('with the other filters', () => {
     const user = userEvent.setup();
     // Chapter 7 is fourteen prepositions and ἐνώπιον: no verbs.
     await studyTextbook(user, 7);
-    await user.click(screen.getByRole('button', { name: /toggle filters/i }));
+    openStudyOptions();
     await user.click(screen.getByRole('button', { name: /^verb/ }));
     expect(screen.getByText('No cards match the current filters.')).toBeInTheDocument();
 
@@ -317,6 +324,7 @@ describe('the hand-kept textbook words', () => {
     render(<Flashcards />);
     await user.click(screen.getByRole('button', { name: 'Study All' }));
     await user.click(screen.getByRole('button', { name: /^One word/ }));
+    openStudyOptions();
     await user.click(screen.getByRole('button', { name: 'Type' }));
   }
 
@@ -336,7 +344,7 @@ describe('the hand-kept textbook words', () => {
     await user.click(screen.getByRole('button', { name: 'Study All' }));
     // δεῖ is counted 101 times: the 100 to 499 band, shown as "101–300".
     await user.click(within(presetRow()).getByRole('button', { name: /^101–300/ }));
-    await user.click(screen.getByRole('button', { name: /toggle filters/i }));
+    openStudyOptions();
     await user.click(screen.getByRole('button', { name: /^verb/ }));
 
     // Counted, not walked: the band's verbs are the generated ones and δεῖ.
@@ -367,6 +375,7 @@ describe('the hand-kept textbook words', () => {
   it('marks the two words typed in Greek, and not the first word alone', async () => {
     const user = userEvent.setup();
     await studyOnly(user, 'ἐὰν μή');
+    openStudyOptions();
     await user.click(screen.getByRole('button', { name: 'English → Greek' }));
     await typeAndCheck(user, 'ἐάν');
     expect(screen.getByText('Not quite')).toBeInTheDocument();

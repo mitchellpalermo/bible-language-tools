@@ -39,19 +39,12 @@ import DeckBuilder from './DeckBuilder';
 import DeckVerse, { bookName } from './DeckVerse';
 import ErrorBoundary from './ErrorBoundary';
 import {
-  AnswerModeToggle,
   AnswerRow,
-  DirectionToggle,
-  FilterPanel,
-  FiltersButton,
-  FreqPresetRow,
   KeyboardHints,
-  PartOfSpeechSwitch,
   SessionComplete,
   SessionFooter,
   StatsBar,
-  StudyModeTabs,
-  VerseSwitch,
+  StudyOptionsPanel,
 } from './FlashcardParts';
 import TextbookDecks from './TextbookDecks';
 import VocabCard, { type Direction } from './VocabCard';
@@ -91,7 +84,6 @@ function FlashcardsInner() {
   // Filters
   const [freqFilter, setFreqFilter] = useState<FreqFilter>(DEFAULT_FREQ_PRESET.filter);
   const [posFilter, setPosFilter] = useState<string[]>([]);
-  const [showFilters, setShowFilters] = useState(false);
 
   // Card face — how much of the card is visible before you answer. Distinct
   // from the part-of-speech *filter* above: that decides which words are in the
@@ -273,7 +265,6 @@ function FlashcardsInner() {
   const back = card ? expectedAnswer(card, direction) : '';
   const hasActiveFilters =
     freqFilter !== 'all' || posFilter.length > 0 || activeDeckId !== null || textbookId !== null;
-  const activePreset = FREQ_PRESETS.find((p) => p.filter === freqFilter) ?? FREQ_PRESETS[0];
 
   // ─── Session complete screen ─────────────────────────────────────────────────
 
@@ -335,48 +326,8 @@ function FlashcardsInner() {
 
   return (
     <div className="space-y-4">
-      {/* ── Top controls bar ──────────────────────────────────────────────── */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <StudyModeTabs studyMode={studyMode} onChange={setStudyMode} />
-
-        <div className="flex flex-wrap items-center gap-2">
-          <DirectionToggle direction={direction} onChange={setDirection} />
-          <AnswerModeToggle answerMode={answerMode} onChange={setAnswerMode} />
-          <PartOfSpeechSwitch
-            checked={showPartOfSpeech}
-            onChange={() => toggleSetting('showPartOfSpeech')}
-          />
-
-          {/* The verse on reveal (#267): only a deck built from the text has one. */}
-          {activeDeck?.source && (
-            <VerseSwitch
-              checked={showVerse}
-              onChange={() => toggleSetting('showVerse')}
-              title="Show a verse from the deck's text with the answer."
-            />
-          )}
-
-          <FiltersButton
-            label={freqFilter !== 'all' && textbookId === null ? activePreset.label : 'Filters'}
-            active={hasActiveFilters}
-            open={showFilters}
-            onClick={() => {
-              setShowFilters((f) => !f);
-              setShowDeckBuilder(false);
-            }}
-          />
-        </div>
-      </div>
-
-      {/* ── Preset selector ───────────────────────────────────────────────── */}
-      {/* Hidden while a textbook is the deck: a frequency band does not narrow a chapter. */}
-      <FreqPresetRow
-        value={freqFilter}
-        onChange={setFreqFilter}
-        words={vocabulary}
-        hidden={textbookId !== null}
-      />
-
+      {/* The deck comes first, then how it is studied: the same order as
+          hebrew.tools (#295). */}
       {/* ── Textbook row and chapter picker ──────────────────────────────── */}
       <TextbookDecks
         active={textbookId}
@@ -412,10 +363,7 @@ function FlashcardsInner() {
           );
         })}
         <button
-          onClick={() => {
-            setShowDeckBuilder((d) => !d);
-            setShowFilters(false);
-          }}
+          onClick={() => setShowDeckBuilder((d) => !d)}
           aria-label="Manage custom decks"
           className={`px-3 py-1 rounded-full text-sm border-2 border-dashed font-medium transition-colors ${
             showDeckBuilder
@@ -451,28 +399,6 @@ function FlashcardsInner() {
         />
       )}
 
-      {/* ── Filter panel ──────────────────────────────────────────────────── */}
-      {/* Counted over the whole vocabulary, as the presets are. A textbook's
-          chapters are not narrowed by frequency, so that section hides. */}
-      {showFilters && (
-        <FilterPanel
-          words={vocabulary}
-          freqFilter={freqFilter}
-          onFreqChange={setFreqFilter}
-          posFilter={posFilter}
-          onPosChange={setPosFilter}
-          matchCount={filteredVocab.length}
-          hasActiveFilters={hasActiveFilters}
-          onClear={() => {
-            setFreqFilter('all');
-            setPosFilter([]);
-            setActiveDeckId(null);
-            selectTextbook(null);
-          }}
-          hideFrequency={textbookId !== null}
-        />
-      )}
-
       {/* ── Deck builder panel ───────────────────────────────────────────── */}
       {showDeckBuilder && (
         <DeckBuilder
@@ -486,6 +412,46 @@ function FlashcardsInner() {
           onClose={() => setShowDeckBuilder(false)}
         />
       )}
+
+      {/* ── Study mode, and the settings folded behind one button (#295) ── */}
+      {/* Folded so the answer row stays near the card on a phone. The
+          frequency is hidden while a textbook is the deck: a band does not
+          narrow a chapter. Counted over the whole vocabulary, as before. */}
+      <StudyOptionsPanel
+        studyMode={studyMode}
+        onStudyModeChange={setStudyMode}
+        direction={direction}
+        onDirectionChange={setDirection}
+        answerMode={answerMode}
+        onAnswerModeChange={setAnswerMode}
+        showPartOfSpeech={showPartOfSpeech}
+        onTogglePartOfSpeech={() => toggleSetting('showPartOfSpeech')}
+        // The verse on reveal (#267): only a deck built from the text has one.
+        verse={
+          activeDeck?.source
+            ? {
+                checked: showVerse,
+                onChange: () => toggleSetting('showVerse'),
+                title: "Show a verse from the deck's text with the answer.",
+              }
+            : null
+        }
+        words={vocabulary}
+        freqFilter={freqFilter}
+        onFreqChange={setFreqFilter}
+        hideFrequency={textbookId !== null}
+        frequencyNarrows={activeDeckId === null}
+        posFilter={posFilter}
+        onPosChange={setPosFilter}
+        matchCount={filteredVocab.length}
+        hasActiveFilters={hasActiveFilters}
+        onClear={() => {
+          setFreqFilter('all');
+          setPosFilter([]);
+          setActiveDeckId(null);
+          selectTextbook(null);
+        }}
+      />
 
       {/* ── Stats bar ─────────────────────────────────────────────────────── */}
       <StatsBar

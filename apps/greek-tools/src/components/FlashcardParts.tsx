@@ -7,6 +7,8 @@
 
 import DrillButtons from '@tools/shared/components/DrillButtons';
 import GradeButtons from '@tools/shared/components/GradeButtons';
+import ScrollIntoView from '@tools/shared/components/ScrollIntoView';
+import StudyOptions from '@tools/shared/components/StudyOptions';
 import ToggleSwitch from '@tools/shared/components/ToggleSwitch';
 import type { SRSCard, StudyStats } from '@tools/shared/srs';
 import type {
@@ -162,36 +164,6 @@ export function VerseSwitch({
   );
 }
 
-export function FiltersButton({
-  label,
-  active,
-  open,
-  onClick,
-}: {
-  label: string;
-  /** Any filter narrowing the words. */
-  active: boolean;
-  open: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      aria-label="Toggle filters"
-      className={`px-3 py-1.5 rounded-xl text-sm border-2 font-semibold transition-colors ${
-        active
-          ? 'border-grape text-grape bg-grape/5'
-          : open
-            ? 'border-gray-300 text-text bg-gray-50'
-            : 'border-gray-200 text-text-muted hover:border-grape/40'
-      }`}
-    >
-      {label}
-      {active ? ' ●' : ''}
-    </button>
-  );
-}
-
 // ─── Filters ──────────────────────────────────────────────────────────────────
 
 /** The frequency presets, each with how many of `words` it holds. */
@@ -242,9 +214,9 @@ export function FreqPresetRow({
 }
 
 /**
- * The Filters panel: frequency bands and part-of-speech chips, each counted
- * over `words`, the words the filters narrow. A part of speech none of them
- * has gets no chip.
+ * The filters: frequency bands and part-of-speech chips, each counted over
+ * `words`, the words the filters narrow. A part of speech none of them has
+ * gets no chip. Drawn inside the Study options panel, which is its card.
  */
 export function FilterPanel({
   words,
@@ -269,7 +241,7 @@ export function FilterPanel({
   hideFrequency?: boolean;
 }) {
   return (
-    <div className="bg-bg-card rounded-2xl border-2 border-indigo-100 p-4 space-y-4 shadow-sm">
+    <div className="space-y-4">
       <div hidden={hideFrequency}>
         <p className="text-xs font-bold text-text-muted uppercase tracking-wider mb-2">
           Frequency (occurrences in GNT)
@@ -344,6 +316,113 @@ export function FilterPanel({
         )}
       </div>
     </div>
+  );
+}
+
+// ─── Study options (#295) ──────────────────────────────────────────────────
+
+const DIRECTION_LABEL: Record<Direction, string> = {
+  'gr-en': 'Greek → English',
+  'en-gr': 'English → Greek',
+};
+
+/** A frequency band as the summary names it: the preset's label where one matches. */
+function freqLabel(filter: FreqFilter): string {
+  return FREQ_PRESETS.find((p) => p.filter === filter)?.label ?? `${filter}×`;
+}
+
+/**
+ * The study-mode tabs, and every other setting folded behind one button whose
+ * line says what is set: direction, Flip / Type, the card-face switches, the
+ * frequency and the filters. Both Greek pages draw it, so they stay one design.
+ * The deck rows are the page's and stay outside, above it.
+ */
+export function StudyOptionsPanel({
+  studyMode,
+  onStudyModeChange,
+  direction,
+  onDirectionChange,
+  answerMode,
+  onAnswerModeChange,
+  showPartOfSpeech,
+  onTogglePartOfSpeech,
+  verse,
+  words,
+  freqFilter,
+  onFreqChange,
+  hideFrequency,
+  frequencyNarrows = true,
+  posFilter,
+  onPosChange,
+  matchCount,
+  hasActiveFilters,
+  onClear,
+}: {
+  studyMode: StudyMode;
+  onStudyModeChange: (mode: StudyMode) => void;
+  direction: Direction;
+  onDirectionChange: (direction: Direction) => void;
+  answerMode: AnswerMode;
+  onAnswerModeChange: (mode: AnswerMode) => void;
+  showPartOfSpeech: boolean;
+  onTogglePartOfSpeech: () => void;
+  /** The Verse switch, where the words have a text; null where they do not. */
+  verse: { checked: boolean; onChange: () => void; title: string } | null;
+  /** The words the frequency and part-of-speech chips count. */
+  words: readonly Countable[];
+  freqFilter: FreqFilter;
+  onFreqChange: (filter: FreqFilter) => void;
+  /** A textbook deck: a frequency band does not narrow a chapter. */
+  hideFrequency?: boolean;
+  /**
+   * Whether the band narrows the deck at all, so the summary names it only
+   * then. A custom deck is studied whole, whatever the band.
+   */
+  frequencyNarrows?: boolean;
+  posFilter: string[];
+  onPosChange: (filter: string[]) => void;
+  matchCount: number;
+  hasActiveFilters: boolean;
+  onClear: () => void;
+}) {
+  const filterCount = posFilter.length;
+  return (
+    <StudyOptions
+      accent={ACCENT}
+      leading={<StudyModeTabs studyMode={studyMode} onChange={onStudyModeChange} />}
+      summary={[
+        DIRECTION_LABEL[direction],
+        answerMode === 'flip' ? 'Flip' : 'Type',
+        showPartOfSpeech && 'Part of speech on front',
+        verse !== null && !verse.checked && 'No verse',
+        frequencyNarrows && !hideFrequency && freqFilter !== 'all' && freqLabel(freqFilter),
+        filterCount > 0 && `${filterCount} ${filterCount === 1 ? 'filter' : 'filters'}`,
+      ]}
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <DirectionToggle direction={direction} onChange={onDirectionChange} />
+        <AnswerModeToggle answerMode={answerMode} onChange={onAnswerModeChange} />
+        <PartOfSpeechSwitch checked={showPartOfSpeech} onChange={onTogglePartOfSpeech} />
+        {verse && <VerseSwitch {...verse} />}
+      </div>
+      <FreqPresetRow
+        value={freqFilter}
+        onChange={onFreqChange}
+        words={words}
+        hidden={hideFrequency}
+      />
+      <FilterPanel
+        words={words}
+        freqFilter={freqFilter}
+        onFreqChange={onFreqChange}
+        posFilter={posFilter}
+        onPosChange={onPosChange}
+        matchCount={matchCount}
+        hasActiveFilters={hasActiveFilters}
+        onClear={onClear}
+        hideFrequency={hideFrequency}
+      />
+    </StudyOptions>
   );
 }
 
@@ -460,10 +539,16 @@ export function AnswerRow({
   onGrade: FlashcardSession<VocabWord, boolean>['review'];
   onDrill: FlashcardSession<VocabWord, boolean>['drill'];
 }) {
-  return studyMode === 'srs' ? (
-    <GradeButtons card={card} onGrade={onGrade} />
-  ) : (
-    <DrillButtons onAnswer={onDrill} />
+  // It mounts on reveal, and is scrolled into view then if it is off screen
+  // (#295): on a phone it sits below the fold.
+  return (
+    <ScrollIntoView>
+      {studyMode === 'srs' ? (
+        <GradeButtons card={card} onGrade={onGrade} />
+      ) : (
+        <DrillButtons onAnswer={onDrill} />
+      )}
+    </ScrollIntoView>
   );
 }
 

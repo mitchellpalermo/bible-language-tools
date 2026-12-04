@@ -7,6 +7,7 @@
 
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { closeStudyOptions, openStudyOptions } from '@tools/shared/test/study-options';
 import posthog from 'posthog-js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FocusPassage } from '../data/focusPassages';
@@ -116,7 +117,9 @@ describe('the passage’s words', () => {
 
   it('starts the frequency filter on All, not Top 100', async () => {
     await renderLoaded();
+    openStudyOptions();
     expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
+    openStudyOptions();
     expect(screen.getByRole('button', { name: /^Top 100/ })).toHaveAttribute(
       'aria-pressed',
       'false',
@@ -126,13 +129,16 @@ describe('the passage’s words', () => {
   it('counts the presets over the passage, not the whole vocabulary', async () => {
     await renderLoaded();
     // καί and εἰμί are the passage's 500+ words; θεός is outside it.
+    openStudyOptions();
     expect(screen.getByRole('button', { name: /^Top 100/ })).toHaveTextContent('(2)');
+    openStudyOptions();
     expect(screen.getByRole('button', { name: /^301–500/ })).toHaveTextContent('(1)');
   });
 
   it('a preset narrows the session and deals a new one', async () => {
     const user = await renderLoaded();
     await user.click(screen.getByRole('button', { name: 'Study All' }));
+    openStudyOptions();
     await user.click(screen.getByRole('button', { name: /^Top 100/ }));
     expect(screen.getByTestId('card-progress')).toHaveTextContent('1/2');
     expect(['καί', 'εἰμί']).toContain(await frontWord());
@@ -141,7 +147,7 @@ describe('the passage’s words', () => {
   it('the part-of-speech chips narrow to one kind of word, counted over the passage', async () => {
     const user = await renderLoaded();
     await user.click(screen.getByRole('button', { name: 'Study All' }));
-    await user.click(screen.getByRole('button', { name: 'Toggle filters' }));
+    openStudyOptions();
     // Two nouns in the passage (λόγος, ἀρχή); θεός is a noun outside it.
     const noun = screen.getByRole('button', { name: /^noun/ });
     expect(noun).toHaveTextContent('(2)');
@@ -157,19 +163,22 @@ describe('the passage’s words', () => {
   it('Clear filters goes back to every word, with the frequency on All', async () => {
     const user = await renderLoaded();
     await user.click(screen.getByRole('button', { name: 'Study All' }));
+    openStudyOptions();
     await user.click(screen.getByRole('button', { name: /^Top 100/ }));
-    await user.click(screen.getByRole('button', { name: 'Toggle filters' }));
+    openStudyOptions();
     await user.click(screen.getByRole('button', { name: /^verb/ }));
     await user.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(screen.getByTestId('card-progress')).toHaveTextContent('1/4');
+    openStudyOptions();
     expect(screen.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('offers Clear filters when the filters leave nothing to study', async () => {
     const user = await renderLoaded();
     await user.click(screen.getByRole('button', { name: 'Study All' }));
+    openStudyOptions();
     await user.click(screen.getByRole('button', { name: /^Top 100/ }));
-    await user.click(screen.getByRole('button', { name: 'Toggle filters' }));
+    openStudyOptions();
     await user.click(screen.getByRole('button', { name: /^noun/ }));
     expect(screen.getByText(/no cards match the current filters/i)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Clear filters' }));
@@ -180,6 +189,7 @@ describe('the passage’s words', () => {
 describe('the controls /flashcards has', () => {
   it('offers the three study modes, both directions, and Flip and Type', async () => {
     await renderLoaded();
+    openStudyOptions();
     for (const name of [
       'SRS Review',
       'Study All',
@@ -201,9 +211,11 @@ describe('the controls /flashcards has', () => {
 
   it('English → Greek puts the gloss on the front', async () => {
     const user = await renderLoaded();
+    openStudyOptions();
     await user.click(screen.getByRole('button', { name: /^Top 100/ }));
-    await user.click(screen.getByRole('button', { name: 'Toggle filters' }));
+    openStudyOptions();
     await user.click(screen.getByRole('button', { name: /^verb/ }));
+    openStudyOptions();
     await user.click(screen.getByRole('button', { name: 'English → Greek' }));
     expect(screen.getByText('I am')).toBeInTheDocument();
   });
@@ -220,10 +232,13 @@ describe('the Part of speech switch', () => {
 
   it('is the same stored setting as /flashcards', async () => {
     const user = await renderLoaded();
+    openStudyOptions();
     const toggle = screen.getByRole('switch', { name: 'Part of speech' });
     expect(toggle).toHaveAttribute('aria-checked', 'false');
     await user.click(toggle);
     expect(toggle).toHaveAttribute('aria-checked', 'true');
+    // Folded away again, so the part-of-speech chips do not read as the card.
+    closeStudyOptions();
     expect(screen.getByText(/^(conjunction|verb|noun)$/)).toBeInTheDocument();
     expect(loadFlashcardSettings().showPartOfSpeech).toBe(true);
     expect(localStorage.getItem(FLASHCARD_SETTINGS_KEY)).toContain('"showPartOfSpeech":true');
@@ -235,6 +250,7 @@ describe('the Part of speech switch', () => {
       JSON.stringify({ showPartOfSpeech: true, showVerse: true }),
     );
     await renderLoaded();
+    openStudyOptions();
     expect(screen.getByRole('switch', { name: 'Part of speech' })).toHaveAttribute(
       'aria-checked',
       'true',
@@ -266,8 +282,9 @@ describe('answering', () => {
   it('ends a drill with the offer to add its misses to SRS Review', async () => {
     const user = await renderLoaded();
     await user.click(screen.getByRole('button', { name: 'Study All' }));
+    openStudyOptions();
     await user.click(screen.getByRole('button', { name: /^Top 100/ }));
-    await user.click(screen.getByRole('button', { name: 'Toggle filters' }));
+    openStudyOptions();
     await user.click(screen.getByRole('button', { name: /^verb/ }));
     // εἰμί alone: missed, then got right when it comes back.
     await user.click(screen.getByText('εἰμί'));
@@ -292,9 +309,11 @@ describe('answering', () => {
 
   it('marks a typed answer with the shared gloss rule, then waits for the student', async () => {
     const user = await renderLoaded();
+    openStudyOptions();
     await user.click(screen.getByRole('button', { name: /^Top 100/ }));
-    await user.click(screen.getByRole('button', { name: 'Toggle filters' }));
+    openStudyOptions();
     await user.click(screen.getByRole('button', { name: /^verb/ }));
+    openStudyOptions();
     await user.click(screen.getByRole('button', { name: 'Type' }));
     await user.type(screen.getByPlaceholderText(/type the english gloss/i), 'i am');
     await user.click(screen.getByRole('button', { name: 'Check' }));
@@ -304,6 +323,7 @@ describe('answering', () => {
 
   it('says Not quite for a wrong typed answer', async () => {
     const user = await renderLoaded();
+    openStudyOptions();
     await user.click(screen.getByRole('button', { name: 'Type' }));
     await user.type(screen.getByPlaceholderText(/type the english gloss/i), 'xyzzy');
     await user.click(screen.getByRole('button', { name: 'Check' }));
@@ -348,8 +368,9 @@ describe('the verse on reveal', () => {
   it('shows the word in the passage once the card is revealed', async () => {
     const user = await renderLoaded();
     await user.click(screen.getByRole('button', { name: 'Study All' }));
+    openStudyOptions();
     await user.click(screen.getByRole('button', { name: /^Top 100/ }));
-    await user.click(screen.getByRole('button', { name: 'Toggle filters' }));
+    openStudyOptions();
     await user.click(screen.getByRole('button', { name: /^verb/ }));
     expect(screen.queryByText('John 1:1')).not.toBeInTheDocument();
     await act(async () => {
