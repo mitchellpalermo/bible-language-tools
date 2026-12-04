@@ -111,6 +111,10 @@ import NumberToggle from '@tools/shared/components/NumberToggle';
 | `@tools/shared/components/StepDrill` | `StepList` (the step row; locked steps stay visible) and `RuleFeedback` (a miss names the rule and links to it) (React) |
 | `@tools/shared/components/Ladder` | `LadderRungList` — the rungs in order, locked ones visible with what opens them and an "Open anyway" button (React) |
 | `@tools/shared/components/ReaderSettingsPanel` | The readers' "Reader settings" button and its panel of switches, in groups (`popupSettingsGroup` is the Word popup group both sites show), with an optional one-time notice under the button (React; inline-styled, accent passed in) |
+| `@tools/shared/components/StudyOptions` | The flashcard pages' "Study options" button (#295): a one-line summary of what is set, opening to the settings it folds. `summaryText` joins the summary. See "Study options fold the settings" below (React; inline-styled, accent passed in) |
+| `@tools/shared/components/ScrollIntoView` | A wrapper that scrolls itself into view on mount when it is not already on screen; both apps wrap the flashcard answer row in it (React) |
+| `@tools/shared/scroll-into-view` | `scrollIntoViewIfNeeded(el)` and `isFullyInView` — measured against the visual viewport, no smooth scroll under reduced motion |
+| `@tools/shared/test/study-options` | `openStudyOptions()` / `closeStudyOptions()` — test helpers that open or close the panel only if needed |
 | `@tools/shared/components/ToggleSwitch` | Labelled on/off switch — `role="switch"`, app accent passed in (React) |
 | `@tools/shared/components/NumberToggle` | Sg/Pl pill toggle (mobile only) |
 | `@tools/shared/components/EndingsToggle` | Full forms / Endings only toggle |
@@ -450,6 +454,34 @@ all from the memory research rather than taste:
   it, and a lucky match they could not have recalled is still Missed. On
   hebrew.tools the mark has two more tiers, a dagesh slip and a pointing slip
   (`checkHebrewAnswer`); they are information too, and leave every button live.
+
+### Study options fold the settings
+
+Both flashcard pages (and greek.tools' focus passage Vocab tab) fold the study
+settings behind one `StudyOptions` button (#295): direction, Flip / Type, the
+Part of speech and Verse switches, frequency and the filters. Measured before
+it, the answer row sat 295–550px below the fold on a 390×664 phone and up to
+196px below on a 1280×720 laptop. Decisions (Mitch, Dec 2026):
+
+- **Only settings fold.** The deck rows (textbook, custom decks, chapters) come
+  first and stay open, and the study mode tabs share the button's row. A deck
+  is what you study; a setting is how.
+- **The button says what is on**, so nothing set is hidden: "Greek → English ·
+  Flip · Top 100 · 2 filters". A setting at its default and not worth naming
+  (Part of speech off) is left out.
+- **The panel is closed on every visit and its state is not stored.** It is
+  presentation only: no storage, sync or `restartKey` change. Its contents mount
+  only while open, so a test that reaches a setting calls `openStudyOptions()`.
+- **The answer row scrolls into view on reveal** (`ScrollIntoView`), only when
+  it is not already fully on screen; a tall textbook page still needs it.
+- **Space and Enter belong to the flashcard keyboard unless the control was
+  reached by keyboard.** `:focus-visible` cannot decide it (Chromium matches it
+  on a clicked button after a key press), so the component records whether a
+  pointer press preceded the focus. After a click on a switch, Space still
+  flips the card; tabbing to the button, Enter opens it. Escape closes the
+  panel and returns focus to the button.
+- **Each app's `e2e/flashcards-answer-row.spec.ts`** asserts the whole answer
+  row is in the viewport after reveal at both sizes, with a textbook deck too.
 
 ### The part-of-speech control
 

@@ -33,7 +33,9 @@ for (const viewport of VIEWPORTS) {
       await expect(pickerSummary(page)).toContainText('All chapters');
 
       // A frequency band does not narrow a chapter, so the presets step aside.
+      await page.getByRole('button', { name: /^Study options/ }).click();
       await expect(page.getByText('Preset', { exact: true })).toBeHidden();
+      await page.getByRole('button', { name: /^Study options/ }).click();
 
       await pickerSummary(page).click();
       await chapterCell(page, 1).click();
@@ -78,6 +80,8 @@ for (const viewport of VIEWPORTS) {
       await textbookChip(page).click();
       await textbookChip(page).click();
       await expect(textbookChip(page)).toHaveAttribute('aria-pressed', 'false');
+      // The presets are back, in the Study options panel (#295).
+      await page.getByRole('button', { name: /^Study options/ }).click();
       await expect(page.getByText('Preset', { exact: true })).toBeVisible();
     });
   });

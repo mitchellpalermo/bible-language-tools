@@ -7,8 +7,9 @@
 //
 // The chips are the same pill every other filter on the page is drawn with.
 // That is what separates this "Part of Speech" from the "Part of speech"
-// switch in the controls bar, which changes what a card shows and not which
-// cards there are (see "The part-of-speech control" in the repo CLAUDE.md).
+// switch above it, which changes what a card shows and not which cards there
+// are (see "The part-of-speech control" in the repo CLAUDE.md). It is drawn
+// inside the Study options panel (#295), which is its card.
 
 import { useMemo, useState } from 'react';
 import type { HebrewVocabWord } from '../data/vocabulary';
@@ -98,10 +99,7 @@ export default function FlashcardFilters({
   ];
 
   return (
-    <section
-      aria-label="Filters"
-      className="bg-bg-card rounded-2xl border-2 border-primary/10 p-4 space-y-4 shadow-sm"
-    >
+    <section aria-label="Filters" className="space-y-4">
       <div>
         <p className={HEADING}>Part of Speech</p>
         <div className="flex flex-wrap gap-2">

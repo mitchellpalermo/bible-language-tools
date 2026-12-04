@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { closeStudyOptions, openStudyOptions } from '@tools/shared/test/study-options';
 import posthog from 'posthog-js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadSRSStore, loadStats, newCard, normalizeKey, saveSRSStore } from '../data/srs';
@@ -205,6 +206,7 @@ describe('Flashcards', () => {
     await user.click(getStudyAllButton());
     // Narrowed to a band: walking the whole vocabulary is hundreds of clicks and
     // exercises nothing the band does not.
+    openStudyOptions();
     await user.click(screen.getByRole('button', { name: /^2000\+/ }));
     const deckSize = vocabulary.filter((w) => matchFreq(w.frequency, '2000+')).length;
     for (let i = 0; i < deckSize; i++) {
@@ -220,6 +222,7 @@ describe('Flashcards', () => {
     await user.click(getStudyAllButton());
     const lowBand = FREQ_FILTERS.find((f) => f.filter === '100-499')!;
     const expectedCount = vocabulary.filter((w) => matchFreq(w.frequency, '100-499')).length;
+    openStudyOptions();
     await user.click(screen.getByRole('button', { name: new RegExp(`^${lowBand.label}`) }));
     expect(screen.getByTestId('card-progress').textContent).toBe(`1/${expectedCount}`);
   });
@@ -439,8 +442,10 @@ describe('Flashcards chapter decks', () => {
   it('replaces the frequency bands with the chapter summary', async () => {
     const user = userEvent.setup();
     renderFlashcards();
+    openStudyOptions();
     expect(screen.getByRole('button', { name: /^2000\+/ })).toBeInTheDocument();
     await selectTextbook(user);
+    openStudyOptions();
     expect(screen.queryByRole('button', { name: /^2000\+/ })).not.toBeInTheDocument();
     expect(screen.getAllByText(/All chapters/).length).toBeGreaterThan(0);
   });
@@ -533,7 +538,14 @@ describe('part of speech', () => {
   }
 
   function toggle() {
+    openStudyOptions();
     return screen.getByRole('switch', { name: 'Part of speech' });
+  }
+
+  /** Flip the switch and fold the panel away, so its chips do not read as the card. */
+  async function flipSwitch(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(toggle());
+    closeStudyOptions();
   }
 
   it('is hidden on the front by default', () => {
@@ -556,7 +568,7 @@ describe('part of speech', () => {
     const word = seedParticle();
     const user = userEvent.setup();
     renderFlashcards();
-    await user.click(toggle());
+    await flipSwitch(user);
     expect(screen.getByText(word.partOfSpeech)).toBeInTheDocument();
     expect(toggle()).toHaveAttribute('aria-checked', 'true');
     // Still on the front — the card was never flipped.
@@ -568,7 +580,7 @@ describe('part of speech', () => {
     const user = userEvent.setup();
     renderFlashcards();
     await user.click(toggle());
-    await user.click(toggle());
+    await flipSwitch(user);
     expect(screen.queryByText(word.partOfSpeech)).not.toBeInTheDocument();
   });
 
@@ -651,6 +663,7 @@ describe('endless mode', () => {
   async function startEndless(user: ReturnType<typeof userEvent.setup>) {
     renderFlashcards();
     await user.click(screen.getByRole('button', { name: 'Endless' }));
+    openStudyOptions();
     await user.click(screen.getByRole('button', { name: /^2000\+/ }));
     return vocabulary.filter((w) => matchFreq(w.frequency, '2000+')).length;
   }
@@ -708,7 +721,9 @@ describe('drill answers', () => {
   async function startStudyAll(user: ReturnType<typeof userEvent.setup>) {
     renderFlashcards();
     await user.click(getStudyAllButton());
+    openStudyOptions();
     await user.click(screen.getByRole('button', { name: /^2000\+/ }));
+    closeStudyOptions();
   }
 
   async function answer(user: ReturnType<typeof userEvent.setup>, which: 'missed' | 'got it') {
@@ -837,6 +852,7 @@ describe('Flashcards custom decks', () => {
     expect(total).toBe(wordsInDeckCount(keys));
     expect(screen.getByText(/\d+ words · Five/)).toBeTruthy();
     // The frequency bands do not apply to a custom deck.
+    openStudyOptions();
     expect(screen.queryByRole('button', { name: /^2000\+/ })).toBeNull();
   });
 
