@@ -84,10 +84,12 @@ describe('SourceVerse', () => {
     expect(link.querySelector('span')?.style.position).toBe('absolute');
   });
 
-  it('has no outer margin, so the page spaces it (#273)', () => {
+  it("sets no block margin, so the page's space-y spaces it (#273)", () => {
     renderVerse([at(2, 16)]);
     const figure = screen.getByRole('figure', { name: 'In the text' });
-    expect(figure.style.margin).toBe('0px');
+    // An inline margin-bottom, even 0, beats the class and closes the gap.
+    expect(figure.style.marginTop).toBe('');
+    expect(figure.style.marginBottom).toBe('');
   });
 
   it('draws no Hide button unless the app passes onHide', () => {

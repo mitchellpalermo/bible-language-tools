@@ -17,9 +17,9 @@
 //   the switch's own setter; there is no second, panel-only state.
 // - The reference opens the reader in a new tab (#273): the session lives in
 //   memory, so following it in the same tab would lose the student's place.
-// - No outer margin. The page's `space-y-*` spaces the panel like any other
-//   block; an inline `margin` would beat that class and leave the panel
-//   touching the answer row (#273).
+// - No block margin. The page's `space-y-*` spaces the panel like any other
+//   block; an inline top or bottom margin, even 0, would beat that class and
+//   leave the panel touching the answer row (#273).
 //
 // STYLED INLINE ON FALLBACK-BEARING TOKENS, never Tailwind utilities, for the
 // reasons at the top of GradeButtons.tsx. The accent is passed in.
@@ -79,8 +79,10 @@ export default function SourceVerse({
   const [open, setOpen] = useState(() => !startsFolded(count));
   if (count === 0) return null;
 
+  // Inline margin only: `space-y-*` sets the block margins, and an inline
+  // `margin` (even 0) would beat it and close the gap under the panel.
   const frame: CSSProperties = {
-    margin: 0,
+    marginInline: 0,
     padding: '16px 20px',
     borderRadius: 12,
     border: `1px solid color-mix(in srgb, ${accent} 20%, transparent)`,
