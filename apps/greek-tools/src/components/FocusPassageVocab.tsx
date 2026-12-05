@@ -135,6 +135,15 @@ export default function FocusPassageVocab({ passage }: { passage: FocusPassage }
       return next;
     });
   }, []);
+  // The verse panel's Hide (#273): the Verse switch, turned off from where the
+  // student is looking. One setting, so the switch reads off afterwards.
+  const hideVerse = useCallback(() => {
+    setCardFace((prev) => {
+      const next = { ...prev, showVerse: false };
+      saveFlashcardSettings(next);
+      return next;
+    });
+  }, []);
 
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -320,6 +329,7 @@ export default function FocusPassageVocab({ passage }: { passage: FocusPassage }
           text={text}
           occurrences={text.index.occurrencesOf(srsKey(card))}
           headword={card.greek}
+          onHide={hideVerse}
         />
       )}
 

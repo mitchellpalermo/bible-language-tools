@@ -180,9 +180,11 @@ describe('the verse on reveal (#267)', () => {
     });
     const figure = await screen.findByRole('figure', { name: 'In the text' });
     expect(within(figure).getByText('πίστις').tagName).toBe('MARK');
-    expect(within(figure).getByRole('link', { name: 'Romans 3:1' }).getAttribute('href')).toBe(
-      '/reader?ref=ROM.3.1',
-    );
+    const link = within(figure).getByRole('link', { name: 'Romans 3:1 (opens in a new tab)' });
+    expect(link.getAttribute('href')).toBe('/reader?ref=ROM.3.1');
+    // A new tab, so the review keeps its place (#273).
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toContain('noopener');
     expect(figure.textContent).toContain('1 of 1 in Romans');
   });
 
@@ -202,6 +204,51 @@ describe('the verse on reveal (#267)', () => {
     expect(
       JSON.parse(localStorage.getItem('greek-tools-flashcard-display-v1') ?? '{}'),
     ).toMatchObject({ showVerse: false });
+  });
+
+  it('a fresh visit with the verse turned off shows none on reveal (#273)', async () => {
+    localStorage.setItem(
+      'greek-tools-flashcard-display-v1',
+      JSON.stringify({ showPartOfSpeech: false, showVerse: false }),
+    );
+    const user = userEvent.setup();
+    seed();
+    await revealFirst(user);
+    await act(async () => {
+      await user.keyboard(' ');
+    });
+    // Revealed: the drill's answer row is up.
+    expect(screen.getByRole('button', { name: /Got it/ })).toBeTruthy();
+    expect(screen.queryByRole('figure', { name: 'In the text' })).toBeNull();
+    openStudyOptions();
+    expect(screen.getByRole('switch', { name: 'Verse' }).getAttribute('aria-checked')).toBe(
+      'false',
+    );
+  });
+
+  it('Hide on the panel turns the Verse switch off, and is remembered (#273)', async () => {
+    const user = userEvent.setup();
+    seed();
+    await revealFirst(user);
+    await act(async () => {
+      await user.keyboard(' ');
+    });
+    const figure = await screen.findByRole('figure', { name: 'In the text' });
+    await act(async () => {
+      await user.click(within(figure).getByRole('button', { name: 'Hide verses' }));
+    });
+    expect(screen.queryByRole('figure', { name: 'In the text' })).toBeNull();
+    expect(
+      JSON.parse(localStorage.getItem('greek-tools-flashcard-display-v1') ?? '{}'),
+    ).toMatchObject({ showVerse: false });
+    openStudyOptions();
+    const toggle = screen.getByRole('switch', { name: 'Verse' });
+    expect(toggle.getAttribute('aria-checked')).toBe('false');
+    // The switch brings it back: one setting, two controls.
+    await act(async () => {
+      await user.click(toggle);
+    });
+    expect(await screen.findByRole('figure', { name: 'In the text' })).toBeTruthy();
   });
 
   it('a hand-picked deck has no verse and no switch', async () => {

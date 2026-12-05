@@ -12,6 +12,14 @@
 //   its first occurrence again.
 // - Past `COMMON_WORD_THRESHOLD` occurrences the verse starts folded: a verse
 //   with καί in it says nothing about καί. "Show a verse" opens it.
+// - "Hide" (#273), given `onHide`, turns the verse off for every card. It is
+//   the same setting as the Verse switch in Study options, so the app passes
+//   the switch's own setter; there is no second, panel-only state.
+// - The reference opens the reader in a new tab (#273): the session lives in
+//   memory, so following it in the same tab would lose the student's place.
+// - No block margin. The page's `space-y-*` spaces the panel like any other
+//   block; an inline top or bottom margin, even 0, would beat that class and
+//   leave the panel touching the answer row (#273).
 //
 // STYLED INLINE ON FALLBACK-BEARING TOKENS, never Tailwind utilities, for the
 // reasons at the top of GradeButtons.tsx. The accent is passed in.
@@ -34,10 +42,27 @@ export interface SourceVerseProps {
   readerHref: (occurrence: Occurrence) => string;
   /** The app's accent, token-with-fallback. */
   accent: string;
+  /**
+   * Turn the verse off for every card (#273): the Verse switch's setter. Omit
+   * it and the panel has no Hide button.
+   */
+  onHide?: () => void;
 }
 
 const MUTED = 'var(--color-text-muted, #6B7280)';
 const TEXT = 'var(--color-text, #1F2937)';
+/** Read by a screen reader, never drawn. */
+const VISUALLY_HIDDEN: CSSProperties = {
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  padding: 0,
+  margin: -1,
+  overflow: 'hidden',
+  clip: 'rect(0, 0, 0, 0)',
+  whiteSpace: 'nowrap',
+  border: 0,
+};
 
 export default function SourceVerse({
   occurrences,
@@ -47,15 +72,18 @@ export default function SourceVerse({
   reference,
   readerHref,
   accent,
+  onHide,
 }: SourceVerseProps) {
   const count = occurrences.length;
   const [at, setAt] = useState(0);
   const [open, setOpen] = useState(() => !startsFolded(count));
   if (count === 0) return null;
 
+  // Inline margin only: `space-y-*` sets the block margins, and an inline
+  // `margin` (even 0) would beat it and close the gap under the panel.
   const frame: CSSProperties = {
-    marginTop: 12,
-    padding: '12px 16px',
+    marginInline: 0,
+    padding: '16px 20px',
     borderRadius: 12,
     border: `1px solid color-mix(in srgb, ${accent} 20%, transparent)`,
     background: `color-mix(in srgb, ${accent} 4%, transparent)`,
@@ -72,6 +100,29 @@ export default function SourceVerse({
     fontWeight: 600,
     cursor: 'pointer',
   };
+  // Quieter than the panel's own buttons: it is a setting, not part of the
+  // answer. The accessible name says it is every card's verse, not this one.
+  const hide = onHide ? (
+    <button
+      type="button"
+      onClick={onHide}
+      aria-label="Hide verses"
+      title="Hide the verse on every card. Turn it back on in Study options."
+      style={{
+        padding: '2px 8px',
+        borderRadius: 8,
+        border: '1px solid transparent',
+        background: 'transparent',
+        color: MUTED,
+        font: 'inherit',
+        fontSize: 13,
+        fontWeight: 600,
+        cursor: 'pointer',
+      }}
+    >
+      Hide
+    </button>
+  ) : null;
 
   if (!open) {
     return (
@@ -82,6 +133,7 @@ export default function SourceVerse({
         <button type="button" onClick={() => setOpen(true)} style={button}>
           Show a verse
         </button>
+        {hide && <span style={{ marginLeft: 'auto' }}>{hide}</span>}
       </div>
     );
   }
@@ -91,11 +143,15 @@ export default function SourceVerse({
     off ? { ...button, opacity: 0.35, cursor: 'default' } : button;
 
   return (
-    <figure style={{ ...frame, margin: '12px 0 0' }} aria-label="In the text">
+    <figure style={frame} aria-label="In the text">
+      {/* Floated, so it takes a corner of the first line and no height of its
+          own: the answer row stays as close to the card as it can. */}
+      {hide && <span style={{ float: 'right', margin: '-4px -8px 4px 8px' }}>{hide}</span>}
       <div style={{ color: TEXT }}>{renderVerse(occurrence)}</div>
       <figcaption
         style={{
-          marginTop: 8,
+          clear: 'both',
+          marginTop: 12,
           display: 'flex',
           flexWrap: 'wrap',
           alignItems: 'center',
@@ -107,9 +163,12 @@ export default function SourceVerse({
       >
         <a
           href={readerHref(occurrence)}
+          target="_blank"
+          rel="noopener"
           style={{ color: accent, fontWeight: 600, textDecoration: 'none' }}
         >
           {reference(occurrence)}
+          <span style={VISUALLY_HIDDEN}> (opens in a new tab)</span>
         </a>
         {count === 1 ? (
           <span>1 of 1 in {sourceLabel}</span>
