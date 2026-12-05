@@ -224,6 +224,15 @@ function FlashcardsInner() {
       return next;
     });
   }, []);
+  // The verse panel's Hide (#273): the Verse switch, turned off from where the
+  // student is looking. One setting, so the switch reads off afterwards.
+  const hideVerse = useCallback(() => {
+    setCardFace((prev) => {
+      const next = { ...prev, showVerse: false };
+      saveFlashcardSettings(next);
+      return next;
+    });
+  }, []);
 
   const updateSelection = useCallback((patch: Partial<DeckSelection>) => {
     setSelection((prev) => {
@@ -979,6 +988,7 @@ function FlashcardsInner() {
           bookName={bookName(sourced.text.index.range.book)}
           occurrences={sourced.occurrencesOf(srsKey(card))}
           headword={card.hebrew}
+          onHide={hideVerse}
         />
       )}
 

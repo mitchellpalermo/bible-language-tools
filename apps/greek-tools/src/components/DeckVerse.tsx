@@ -18,7 +18,7 @@ export function GreekVerse({ words, position }: { words: readonly MorphWord[]; p
   return (
     <p
       lang="grc"
-      style={{ fontFamily: 'var(--font-greek)', fontSize: 18, lineHeight: 1.6, margin: 0 }}
+      style={{ fontFamily: 'var(--font-greek)', fontSize: 20, lineHeight: 1.75, margin: 0 }}
     >
       {words.map((w, i) => {
         const [word, punct] = splitWordPunct(w.text);
@@ -53,10 +53,13 @@ export default function DeckVerse({
   text,
   occurrences,
   headword,
+  onHide,
 }: {
   text: DeckSourceText<MorphWord>;
   occurrences: readonly Occurrence[];
   headword: string;
+  /** Turn the verse off for every card: the Verse switch's setter (#273). */
+  onHide?: () => void;
 }) {
   const code = text.index.range.book;
   return (
@@ -77,6 +80,7 @@ export default function DeckVerse({
       reference={(o) => `${bookName(code)} ${o.chapter}:${o.verse}`}
       readerHref={(o) => `/reader?ref=${code}.${o.chapter}.${o.verse}`}
       accent={ACCENT}
+      onHide={onHide}
     />
   );
 }

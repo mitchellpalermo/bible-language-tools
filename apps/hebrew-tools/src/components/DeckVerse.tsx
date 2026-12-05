@@ -62,12 +62,15 @@ export default function DeckVerse({
   bookName,
   occurrences,
   headword,
+  onHide,
 }: {
   text: DeckSourceText<HebrewWord>;
   /** The English name of the source's book: "Genesis". */
   bookName: string;
   occurrences: readonly Occurrence[];
   headword: string;
+  /** Turn the verse off for every card: the Verse switch's setter (#273). */
+  onHide?: () => void;
 }) {
   const code = text.index.range.book;
   return (
@@ -88,6 +91,7 @@ export default function DeckVerse({
       reference={(o) => `${bookName} ${o.chapter}:${o.verse}`}
       readerHref={(o) => `/reader?ref=${code}.${o.chapter}.${o.verse}`}
       accent={ACCENT}
+      onHide={onHide}
     />
   );
 }
