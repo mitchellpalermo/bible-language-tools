@@ -188,7 +188,7 @@ export const ladderRungs: LadderRung[] = [
     detail: 'Each independent pronoun beside its two suffixes',
     columns: [PRONOUN_COLUMN, BARE_COLUMNS.type1, BARE_COLUMNS.type2],
     notes: [
-      'Where a pronoun has a longer form (אָנֹכִי, הֵמָּה), the table asks for the everyday one. The 2fp is the full אַתֵּנָה.',
+      'Where a pronoun has a longer form (אָנֹכִי, הֵמָּה), the table asks for the everyday one, and the longer one counts too. The 2fp is the full אַתֵּנָה.',
     ],
   },
 ];

@@ -8,6 +8,7 @@ import {
   POSSESSIVE_EN,
   personalPronouns,
   prepositionSuffixRules,
+  pronounAlternates,
   pronounNotes,
   pronounPgnLabel,
   relativePronouns,
@@ -89,6 +90,24 @@ describe('demonstratives', () => {
         d.hebrew,
       ).toBe(true);
     }
+  });
+});
+
+describe('the quiz’s view of the pronouns (#222)', () => {
+  it('pairs each everyday form with its longer alternate', () => {
+    expect([...pronounAlternates()]).toEqual([
+      ['אֲנִי', ['אָנֹכִי']],
+      ['הֵם', ['הֵמָּה']],
+    ]);
+  });
+
+  it('marks the gender of the far plural, and leaves the near plural common', () => {
+    const plural = demonstratives.filter((d) => d.number === 'plural');
+    expect(plural.map((d) => [d.distance, d.gender, d.hebrew])).toEqual([
+      ['near', null, 'אֵלֶּה'],
+      ['far', 'm', 'הֵם'],
+      ['far', 'f', 'הֵנָּה'],
+    ]);
   });
 });
 

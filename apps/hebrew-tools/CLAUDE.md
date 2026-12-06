@@ -972,6 +972,7 @@ Things that will bite if changed carelessly:
 | `src/data/verb-paradigms.ts` | The answer key — forms transcribed from Garrett & DeRouchie's tables, keyed by person-gender-number (PGN) |
 | `src/data/pronominal-suffixes.ts` | The suffix tables' answer key — Type 1 and Type 2 on model nouns (#159) |
 | `src/data/stem-patterns.ts` | The Stems tab's answer key — Table 20.1: each stem's qatal 3ms on פעל and קטל |
+| `src/data/grammar-pronominal.ts` | The Pronouns tab's answer key — the grammar page's personal pronouns and demonstratives, read, never copied (#222) |
 | `src/lib/paradigm-quiz.ts` | Table builders, cell ids, `gradeCell`. Blanking comes from `@tools/shared/paradigm-quiz` |
 | `src/lib/use-hebrew-input.ts` | The typing behaviour as a hook — shared by `/keyboard` and every quiz cell |
 | `src/lib/quiz-settings.ts` | Binding of the shared settings; default density is `hard` |
@@ -1009,6 +1010,18 @@ Things that will bite if changed carelessly:
   (קטל is barely attested), so `stem-patterns.test.ts` checks shape only.
   `isConjugation()` is the test for "this tab holds Qal verb tables"; do not
   write `!== 'suffixes' && !== 'ladder'` again.
+- **The Pronouns tab reads the grammar page's lists** (#222), so `/grammar`
+  and the quiz cannot disagree. Two tables: the personal pronouns as person ×
+  number, rows 1c to 3f so a column recites 1cs to 3fp, keyed
+  `pronoun-independent:<pgn>` — the suffix ladder's rung 8 column, so a pronoun
+  is one card in both; and the demonstratives, near and far by gender and
+  number, keyed `demonstrative-<near|far>:<ms|fs|mp|fp>`. אֵלֶּה serves both
+  genders and is one cell, `demonstrative-near:cp`, on the mp row with the fp
+  beside it empty. The far forms are the third-person pronouns on cards of their
+  own. **The everyday form is the answer and the longer form also counts**:
+  `gradeCell` grades אָנֹכִי against אֲנִי and הֵמָּה against הֵם and keeps the
+  better mark, through `pronounAlternates()`. The rule belongs to the form, so it
+  holds on rung 8 and the far mp too.
 - **A cell is identified by `<paradigm>:<pgn>`, never by row and column.** The
   textbook prints one paradigm two ways: one verb as person × number, and verb
   classes side by side as PGN × class. `buildVerbTable` and `buildSummaryTable`
@@ -1098,7 +1111,8 @@ Things that will bite if changed carelessly:
 - **A bare suffix is typed with no consonant under it and graded as typed**;
   only the display puts it on a dotted circle (`affixText`, now in
   `HebrewRuns.tsx`).
-- **Rung 8 asks for each pronoun's everyday form** from `personalPronouns`.
+- **Rung 8 asks for each pronoun's everyday form** from `personalPronouns`,
+  and since #222 accepts the longer one (אָנֹכִי, הֵמָּה) as right.
   הֵמָּה is the 3mp alternate (OSHB parses all 218 that way); it was filed
   under 3fp until #186.
 - **Every unaided paradigm answer is logged** to the attempt log as

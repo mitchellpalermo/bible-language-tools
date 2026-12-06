@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { demonstratives, personalPronouns } from '../data/grammar-pronominal';
 import { BARE_SUFFIXES, SUFFIX_PGNS, suffixParadigms } from '../data/pronominal-suffixes';
 import { LADDER_RUNG_IDS, ladderRungs } from '../data/suffix-ladder';
 import { getParadigm, type VerbParadigm, verbParadigms } from '../data/verb-paradigms';
 import {
   ALL_CATEGORIES,
+  buildDemonstrativeTable,
   buildLadderTable,
+  buildPronounTable,
   buildStemTable,
   buildSummaryTable,
   buildTableModels,
@@ -199,6 +202,7 @@ describe('buildTableModels', () => {
   });
 
   it('labels every tab', () => {
+    expect(categoryTabLabel('pronouns')).toBe('Pronouns');
     expect(categoryTabLabel('ladder')).toBe('Suffix ladder');
     expect(categoryTabLabel('suffixes')).toBe('Noun suffixes');
     expect(categoryTabLabel('qatal')).toBe('Qal Qatal (Perfect)');
@@ -216,6 +220,109 @@ describe('buildTableModels', () => {
         expect(row.ids, table.id).toHaveLength(table.cols.length);
       }
     }
+  });
+});
+
+// ─── Pronouns and demonstratives (#222) ────────────────────────────────────────
+
+describe('the pronoun tables', () => {
+  const tables = buildTableModels();
+  const pronouns = buildPronounTable();
+  const demos = buildDemonstrativeTable();
+  const everyday = personalPronouns.filter((p) => !p.pgn.endsWith('-alt'));
+
+  it('puts the two tables in a Pronouns tab, before the noun suffixes', () => {
+    expect(ALL_CATEGORIES.indexOf('pronouns')).toBe(ALL_CATEGORIES.indexOf('suffixes') - 1);
+    expect(isConjugation('pronouns')).toBe(false);
+    expect(tables.filter((t) => t.category === 'pronouns').map((t) => t.id)).toEqual([
+      pronouns.id,
+      demos.id,
+    ]);
+  });
+
+  it('lays the pronouns out 1c to 3f, singular and plural, from the grammar page', () => {
+    expect(pronouns.cols).toEqual(['Singular', 'Plural']);
+    expect(pronouns.rows.map((r) => r.label)).toEqual(['1c', '2m', '2f', '3m', '3f']);
+    const cells = getQuizCells(pronouns);
+    expect(cells).toHaveLength(10);
+    // Down the singular column, then the plural: 1cs through 3fp.
+    const byColumn = [...cells].sort((a, b) => a.colIndex - b.colIndex || a.rowIndex - b.rowIndex);
+    expect(byColumn.map((c) => c.id?.split(':')[1])).toEqual([
+      '1cs',
+      '2ms',
+      '2fs',
+      '3ms',
+      '3fs',
+      '1cp',
+      '2mp',
+      '2fp',
+      '3mp',
+      '3fp',
+    ]);
+    for (const c of cells) {
+      const entry = everyday.find((p) => c.id === `pronoun-independent:${p.pgn}`);
+      expect(entry, c.id).toBeDefined();
+      expect(c.answer).toBe(entry?.hebrew.normalize('NFC'));
+    }
+  });
+
+  it('asks for the everyday forms', () => {
+    const answers = getQuizCells(pronouns).map((c) => c.answer);
+    expect(answers).toContain('אֲנִי'.normalize('NFC'));
+    expect(answers).toContain('הֵם'.normalize('NFC'));
+    expect(answers).not.toContain('אָנֹכִי'.normalize('NFC'));
+    expect(answers).not.toContain('הֵמָּה'.normalize('NFC'));
+  });
+
+  it('shares its cells with the ladder’s pronoun rung, so a pronoun is one card', () => {
+    const rung = tables.find((t) => t.id === 'ladder-pronouns') ?? fail();
+    const ids = new Set(getQuizCells(rung).map((c) => c.id));
+    for (const c of getQuizCells(pronouns)) expect(ids.has(c.id), c.id).toBe(true);
+  });
+
+  it('lays the demonstratives out near and far, by gender and number', () => {
+    expect(demos.cols).toEqual(['Near', 'Far']);
+    expect(demos.rows.map((r) => r.label)).toEqual(['ms', 'fs', 'mp', 'fp']);
+    const at = (row: number) => demos.rows[row].answers;
+    expect(at(0)).toEqual(['זֶה', 'הוּא'].map((f) => f.normalize('NFC')));
+    expect(at(1)).toEqual(['זֹאת', 'הִיא'].map((f) => f.normalize('NFC')));
+    // אֵלֶּה serves both genders: written once, on the mp row.
+    expect(at(2)).toEqual(['אֵלֶּה', 'הֵם'].map((f) => f.normalize('NFC')));
+    expect(at(3)).toEqual([null, 'הֵנָּה'.normalize('NFC')]);
+    expect(demos.rows[2].ids).toEqual(['demonstrative-near:cp', 'demonstrative-far:mp']);
+  });
+
+  it('asks every demonstrative on the grammar page, once each', () => {
+    const answers = getQuizCells(demos).map((c) => c.answer);
+    expect(answers.sort()).toEqual(demonstratives.map((d) => d.hebrew.normalize('NFC')).sort());
+  });
+
+  it('marks every pronoun and demonstrative right when typed as the answer', () => {
+    for (const table of [pronouns, demos]) {
+      for (const c of getQuizCells(table))
+        expect(gradeCell(c.answer, c.answer), c.id).toBe('correct');
+    }
+  });
+
+  it('also counts the longer alternate, wherever its everyday form is the answer', () => {
+    const alt = (pgn: string) => personalPronouns.find((p) => p.pgn === pgn)?.hebrew ?? '';
+    const answer = (
+      table: { rows: { ids?: (string | null)[]; answers: (string | null)[] }[] },
+      id: string,
+    ) => {
+      for (const row of table.rows) {
+        const i = row.ids?.indexOf(id) ?? -1;
+        if (i >= 0) return row.answers[i] ?? '';
+      }
+      return fail();
+    };
+    expect(gradeCell(alt('1cs-alt'), answer(pronouns, 'pronoun-independent:1cs'))).toBe('correct');
+    expect(gradeCell(alt('3mp-alt'), answer(pronouns, 'pronoun-independent:3mp'))).toBe('correct');
+    expect(gradeCell(alt('3mp-alt'), answer(demos, 'demonstrative-far:mp'))).toBe('correct');
+    // A pointing slip in the alternate is still only a pointing slip.
+    expect(gradeCell('הֵמָה', answer(pronouns, 'pronoun-independent:3mp'))).toBe('dagesh-only');
+    // The alternate belongs to its own person: אָנֹכִי is not “we”.
+    expect(gradeCell(alt('1cs-alt'), answer(pronouns, 'pronoun-independent:1cp'))).toBe('wrong');
   });
 });
 
