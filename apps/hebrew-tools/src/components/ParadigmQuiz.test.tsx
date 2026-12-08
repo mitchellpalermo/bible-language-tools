@@ -73,6 +73,34 @@ describe('choosing a table', () => {
     expect(posthog.capture).toHaveBeenCalled();
   });
 
+  it('offers the pronouns and demonstratives, and a full round grades (#222)', async () => {
+    const user = userEvent.setup();
+    await startTable(user, 'Pronouns', /Personal pronouns/);
+
+    expect(screen.getByText(/The longer .* count as right too/)).toBeInTheDocument();
+    // The whole table, answered from Peek, with the longer הֵמָּה for the 3mp.
+    const peek = screen.getByRole('button', { name: 'Hold to peek' });
+    fireEvent.pointerDown(peek);
+    const answers = screen.getAllByRole('textbox').map((f) => (f as HTMLInputElement).value);
+    fireEvent.pointerUp(peek);
+    screen.getAllByRole('textbox').forEach((field, i) => {
+      fireEvent.change(field, { target: { value: answers[i] } });
+    });
+    fireEvent.change(cell('3m Plural'), { target: { value: 'הֵמָּה' } });
+    await user.click(screen.getByRole('button', { name: 'Check answers' }));
+    expect(screen.getByText('10/10')).toBeInTheDocument();
+  });
+
+  it('lays the demonstratives out near and far, with אֵלֶּה once', async () => {
+    const user = userEvent.setup();
+    await startTable(user, 'Pronouns', /Demonstratives/);
+
+    expect(screen.getAllByRole('textbox')).toHaveLength(7);
+    expect(cell('mp Near')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Answer for fp Near' })).not.toBeInTheDocument();
+    expect(screen.getByText(/written once, on the mp row/)).toBeInTheDocument();
+  });
+
   it('cannot start until a table is chosen, and choosing again deselects', async () => {
     const user = userEvent.setup();
     render(<ParadigmQuiz />);

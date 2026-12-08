@@ -148,6 +148,18 @@ const POINTING_NOTES: Partial<Record<CellResult, string>> = {
   'nikud-only': 'vowels',
 };
 
+/** Under the personal pronoun table: what is asked, and what else counts (#222). */
+const PRONOUN_NOTES = [
+  'The everyday forms are the answers. The longer אָנֹכִי and הֵמָּה count as right too.',
+  'The 2fp is the full אַתֵּנָה.',
+];
+
+/** Under the demonstrative table. */
+const DEMONSTRATIVE_NOTES = [
+  'אֵלֶּה is both masculine and feminine, so it is written once, on the mp row.',
+  'The far demonstratives are the third-person pronouns: הוּא is both “he” and “that”. הֵמָּה counts for הֵם here too.',
+];
+
 const ACCENT = 'var(--color-primary, #15803D)';
 
 const HEBREW_FIELD =
@@ -999,6 +1011,16 @@ function ParadigmQuizInner({ session }: { session?: ParadigmSession }) {
         <p className="text-xs text-text-muted">
           Every form here is a qatal 3ms. The stem names are the forms of <Prose>פעל</Prose>.
         </p>
+      )}
+
+      {table.category === 'pronouns' && (
+        <ul className="text-xs text-text-muted space-y-1 list-disc ps-4">
+          {(table.id === 'demonstratives' ? DEMONSTRATIVE_NOTES : PRONOUN_NOTES).map((note) => (
+            <li key={note}>
+              <Prose>{note}</Prose>
+            </li>
+          ))}
+        </ul>
       )}
 
       {table.category === 'suffixes' && (

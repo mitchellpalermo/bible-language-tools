@@ -39,6 +39,14 @@ export interface PronounEntry {
  * (הֵמָּה is the 3mp, as OSHB parses all of its 218 occurrences);
  * the 2fp is אַתֵּנָה — the short אַתֵּן occurs only bound to what precedes it
  * (וְאַתֵּן).
+ *
+ * **In the Paradigm Quiz (#222) the everyday form is the answer and the
+ * alternate also counts.** The table asks for אֲנִי and הֵם, shows them on Peek
+ * and in the results, and marks אָנֹכִי and הֵמָּה right as well: both are the
+ * same pronoun in the same person, and a student who writes the longer one has
+ * not made a mistake. `pronounAlternates` is what the grader reads, so a new
+ * `-alt` entry here is accepted wherever its everyday form is the answer — the
+ * Pronouns tab, the far demonstratives and the suffix ladder's last rung.
  */
 export const personalPronouns: PronounEntry[] = [
   { pgn: '1cs', hebrew: 'אֲנִי', gloss: 'I' },
@@ -55,6 +63,18 @@ export const personalPronouns: PronounEntry[] = [
   { pgn: '3fp', hebrew: 'הֵנָּה', gloss: 'they' },
 ];
 
+/** Each everyday form with its longer alternates: אֲנִי → [אָנֹכִי]. */
+export function pronounAlternates(): Map<string, string[]> {
+  const out = new Map<string, string[]>();
+  for (const alt of personalPronouns) {
+    if (!alt.pgn.endsWith('-alt')) continue;
+    const base = personalPronouns.find((p) => p.pgn === alt.pgn.replace('-alt', ''));
+    if (!base) continue;
+    out.set(base.hebrew, [...(out.get(base.hebrew) ?? []), alt.hebrew]);
+  }
+  return out;
+}
+
 export function pronounPgnLabel(pgn: PronounEntry['pgn']): string {
   if (pgn === '1cs-alt') return `${pgnLabel('1cs')} (alternate)`;
   if (pgn === '3mp-alt') return `${pgnLabel('3mp')} (alternate)`;
@@ -66,7 +86,7 @@ export function pronounPgnLabel(pgn: PronounEntry['pgn']): string {
 export interface DemonstrativeEntry {
   distance: 'near' | 'far';
   number: 'singular' | 'plural';
-  /** null for the plural, which does not mark gender. */
+  /** null for the near plural אֵלֶּה, which serves both genders. */
   gender: 'm' | 'f' | null;
   hebrew: string;
   gloss: string;
@@ -79,8 +99,8 @@ export const demonstratives: DemonstrativeEntry[] = [
   { distance: 'near', number: 'plural', gender: null, hebrew: 'אֵלֶּה', gloss: 'these' },
   { distance: 'far', number: 'singular', gender: 'm', hebrew: 'הוּא', gloss: 'that' },
   { distance: 'far', number: 'singular', gender: 'f', hebrew: 'הִיא', gloss: 'that' },
-  { distance: 'far', number: 'plural', gender: null, hebrew: 'הֵם', gloss: 'those' },
-  { distance: 'far', number: 'plural', gender: null, hebrew: 'הֵנָּה', gloss: 'those' },
+  { distance: 'far', number: 'plural', gender: 'm', hebrew: 'הֵם', gloss: 'those' },
+  { distance: 'far', number: 'plural', gender: 'f', hebrew: 'הֵנָּה', gloss: 'those' },
 ];
 
 // ─── Interrogatives and the relative ──────────────────────────────────────────

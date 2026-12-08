@@ -13,6 +13,11 @@
 
 import type { TableModel as SharedTableModel, TableRow } from '@tools/shared/paradigm-quiz';
 import {
+  type DemonstrativeEntry,
+  demonstratives,
+  pronounAlternates,
+} from '../data/grammar-pronominal';
+import {
   SUFFIX_PGNS,
   SUFFIX_SET_LABELS,
   type SuffixParadigm,
@@ -27,7 +32,7 @@ import {
   STEM_ROOTS,
   stemColumnId,
 } from '../data/stem-patterns';
-import { type LadderRung, ladderRungs } from '../data/suffix-ladder';
+import { type LadderRung, ladderRungs, PRONOUN_COLUMN } from '../data/suffix-ladder';
 import {
   answerForm,
   CONJUGATION_LABELS,
@@ -60,28 +65,38 @@ export {
 
 /**
  * Tables are grouped by conjugation, which is how the course meets them. The
- * pronominal suffixes on nouns sit in a group of their own, and the suffix
- * ladder (#186) in another.
+ * independent pronouns and demonstratives (#222) sit in a group of their own,
+ * just before the pronominal suffixes on nouns that are built on them, and the
+ * suffix ladder (#186) in another.
  */
-export type Category = Conjugation | 'stems' | 'suffixes' | 'ladder';
+export type Category = Conjugation | 'stems' | 'pronouns' | 'suffixes' | 'ladder';
 
 export const ALL_CATEGORIES: Category[] = [
   'qatal',
   'yiqtol',
   'wayyiqtol',
   'stems',
+  'pronouns',
   'suffixes',
   'ladder',
 ];
 
+const NOT_CONJUGATIONS: ReadonlySet<Category> = new Set([
+  'stems',
+  'pronouns',
+  'suffixes',
+  'ladder',
+]);
+
 /** A conjugation tab holds Qal verb tables; the other tabs hold something else. */
 export function isConjugation(category: Category): category is Conjugation {
-  return category !== 'stems' && category !== 'suffixes' && category !== 'ladder';
+  return !NOT_CONJUGATIONS.has(category);
 }
 
 export const CATEGORY_LABELS: Record<Category, string> = {
   ...CONJUGATION_LABELS,
   stems: 'Stem names',
+  pronouns: 'Pronouns',
   suffixes: 'Noun suffixes',
   ladder: 'Suffix ladder',
 };
@@ -227,6 +242,94 @@ export function buildSuffixTable(paradigm: SuffixParadigm): TableModel {
 }
 
 /**
+ * Rows of the pronoun table, in the order the pronouns are recited: 1cs, 2ms,
+ * 2fs, 3ms, 3fs down the singular, then the plural. Next goes down a column, so
+ * that is the order a student fills it in.
+ */
+const PRONOUN_ROWS: { label: string; singular: SuffixPgn; plural: SuffixPgn }[] = [
+  { label: '1c', singular: '1cs', plural: '1cp' },
+  { label: '2m', singular: '2ms', plural: '2mp' },
+  { label: '2f', singular: '2fs', plural: '2fp' },
+  { label: '3m', singular: '3ms', plural: '3mp' },
+  { label: '3f', singular: '3fs', plural: '3fp' },
+];
+
+/**
+ * The independent personal pronouns as person × number (#222). The forms and
+ * the column id are the suffix ladder's last rung's (`PRONOUN_COLUMN`, built
+ * from `personalPronouns`), so a pronoun is one SRS card in both places. The
+ * everyday form is the answer; `gradeCell` also accepts the longer alternate.
+ */
+export function buildPronounTable(): TableModel {
+  const { id, forms } = PRONOUN_COLUMN;
+  return {
+    id,
+    label: 'Pronouns — Personal pronouns',
+    category: 'pronouns',
+    layout: 'verb',
+    detail: '“I, you, he, she, we, they” · the everyday forms',
+    cols: ['Singular', 'Plural'],
+    rows: PRONOUN_ROWS.map((row) => {
+      const pgns = [row.singular, row.plural];
+      return {
+        label: row.label,
+        answers: pgns.map((pgn) => answerForm(forms[pgn])),
+        ids: pgns.map((pgn) => cellId(id, pgn)),
+      };
+    }),
+  };
+}
+
+/** Rows of the demonstrative table: gender and number, as the cells are keyed. */
+const DEMONSTRATIVE_ROWS: {
+  label: string;
+  number: DemonstrativeEntry['number'];
+  gender: 'm' | 'f';
+}[] = [
+  { label: 'ms', number: 'singular', gender: 'm' },
+  { label: 'fs', number: 'singular', gender: 'f' },
+  { label: 'mp', number: 'plural', gender: 'm' },
+  { label: 'fp', number: 'plural', gender: 'f' },
+];
+
+/**
+ * The demonstratives (#222): near and far side by side, a row per gender and
+ * number, read from the grammar page's `demonstratives`. The near plural אֵלֶּה
+ * serves both genders, so it is written once, on the mp row, and its cell is
+ * `demonstrative-near:cp`; the fp cell beside it is empty, as the qatal's 3cp
+ * leaves its 3f plural empty. The far forms are the third-person pronouns, kept
+ * on cards of their own: knowing that הוּא also means "that" is its own fact.
+ */
+export function buildDemonstrativeTable(): TableModel {
+  const distances: DemonstrativeEntry['distance'][] = ['near', 'far'];
+  return {
+    id: 'demonstratives',
+    label: 'Pronouns — Demonstratives',
+    category: 'pronouns',
+    layout: 'verb',
+    detail: '“this, these” near · “that, those” far',
+    cols: ['Near', 'Far'],
+    rows: DEMONSTRATIVE_ROWS.map((row) => {
+      const entries = distances.map((distance) =>
+        demonstratives.find(
+          (d) =>
+            d.distance === distance &&
+            d.number === row.number &&
+            (d.gender === row.gender || (d.gender === null && row.gender === 'm')),
+        ),
+      );
+      return {
+        label: row.label,
+        answers: entries.map((d) => (d ? answerForm(d.hebrew) : null)),
+        ids: entries.map((d) =>
+          d ? `demonstrative-${d.distance}:${d.gender === null ? 'cp' : row.label}` : null,
+        ),
+      };
+    }),
+  };
+}
+
+/**
  * The seven stems by name, with their qatal 3ms on פעל and on קטל (Table 20.1).
  * The stem's name is the row label and the form is the blank, so filling the
  * table is saying which pattern each name stands for. A cell's id is
@@ -289,7 +392,8 @@ export function buildLadderTable(rung: LadderRung, index: number): TableModel {
 
 /**
  * Build all available TableModels: each conjugation's summary, then its verbs;
- * then the stem names; then suffixes; then the ladder, in rung order.
+ * then the stem names; then the pronouns; then suffixes; then the ladder, in
+ * rung order.
  */
 export function buildTableModels(): TableModel[] {
   const verbTables = ALL_CATEGORIES.filter(isConjugation).flatMap((conjugation) => {
@@ -300,6 +404,8 @@ export function buildTableModels(): TableModel[] {
   return [
     ...verbTables,
     buildStemTable(),
+    buildPronounTable(),
+    buildDemonstrativeTable(),
     buildSuffixSummaryTable(),
     ...suffixParadigms.map(buildSuffixTable),
     ...ladderRungs.map(buildLadderTable),
@@ -308,15 +414,32 @@ export function buildTableModels(): TableModel[] {
 
 // ─── Grading ──────────────────────────────────────────────────────────────────
 
+/** Best first: an answer graded against several forms keeps its best mark. */
+const RESULT_RANK: CellResult[] = ['correct', 'dagesh-only', 'nikud-only', 'wrong'];
+
+/** A pronoun's everyday form → its longer alternates, both as `answerForm`. */
+const ALTERNATES: Map<string, string[]> = new Map(
+  [...pronounAlternates()].map(([form, alts]) => [answerForm(form), alts.map(answerForm)]),
+);
+
 /**
  * Grade what was typed into a cell against the cell's answer.
  *
  * The input is finalized first: the keyboard mapping stores a word's last
  * letter in its ordinary form and only *displays* the final one, so the raw
  * value of a correctly typed בְּנִיתֶם ends in מ.
+ *
+ * Where the answer is a pronoun with a longer form (אֲנִי, הֵם), the longer
+ * form is graded too and the better mark stands (#222). The decision is the
+ * form's, not the table's, so it holds wherever that form is the answer.
  */
 export function gradeCell(input: string, answer: string): CellResult {
-  return checkHebrewAnswer(applyFinalForms(stripCantillation(input.trim())), answerForm(answer));
+  const typed = applyFinalForms(stripCantillation(input.trim()));
+  const expected = answerForm(answer);
+  const results = [expected, ...(ALTERNATES.get(expected) ?? [])].map((form) =>
+    checkHebrewAnswer(typed, form),
+  );
+  return RESULT_RANK.find((r) => results.includes(r)) ?? 'wrong';
 }
 
 /**
