@@ -79,6 +79,7 @@ import NumberToggle from '@tools/shared/components/NumberToggle';
 | `@tools/shared/gloss-answer` | `checkGlossAnswer(input, gloss, options?)` — marks a typed English gloss: any one sense, a four-letter start, or one slip. Both apps' Type mode uses it; `separators` and `variants` let an app fit its own gloss wording (hebrew.tools accepts "wrote" for "he wrote") |
 | `@tools/shared/use-stored-state` | `useStoredState(load, fallback, save?)` and `useHydrated()` — state seeded from storage without breaking hydration. See "Hydration" below |
 | `@tools/shared/parse-drill` | Parsing practice (#82), the part that is not about a language: `propertyAccuracy` (each field over the forms that asked it), `scoreColor`, `SESSION_LENGTHS`, `toggleValue`. See "Parsing practice" below |
+| `@tools/shared/parse-before-reveal` | Parse first in a reader (#204, #191 to come): `useParseFirstSession()` (the mode, off on every visit and never stored, and which words were attempted this visit) and `wordKey`. See "Parse first in the reader" below |
 | `@tools/shared/step-drill` | The step-gated drill engine: `stepDrillReducer`, `isCleanPass`, and `canSkipScaffold` / `createStepDrillHistory(storageKey)` for speed mode. See "The step-gated drill" below |
 | `@tools/shared/ladder` | The paradigm ladder (#186): `rungStates`, `isCleanWrite`, `recordWrite`, `newlyUnlocked`, `isLadderProgress`, and `createLadderProgress(storageKey)`. See "The paradigm ladder" below |
 | `@tools/shared/attempt-log` | `createAttemptLog(storageKey)` — every checked answer, by concept and id, for the mastery levels (#187) — plus `parseAttempt` and `planAttemptPush` for syncing it. See "The attempt log syncs on its own" below |
@@ -108,6 +109,7 @@ import NumberToggle from '@tools/shared/components/NumberToggle';
 | `@tools/shared/components/ResetProgress` | The account page's "Danger zone": open, type RESET, erase. Each app wraps it in `src/components/ResetProgress.tsx` with its own list of what is erased and kept (React) |
 | `@tools/shared/components/ParseDrill` | `ParseProgress`, `ParseSelect` (one field's choices), `ParseFeedbackRow` and `ParseVerdict` (the marks), `ToggleChip`, `SessionLengthPicker` and `ParseResults` — both apps' `/parse` (React) |
 | `@tools/shared/components/InlineParseQuiz` | The parse quiz drawn under a verse being read: both apps' `/daily`. The rounds, the target word for the page to highlight, scrolling into view, Close quiz and the results; the app passes its own question, feedback and grading (React) |
+| `@tools/shared/components/ParseBeforeReveal` | The dialog a tapped verb opens in parse-first mode: the app's question, "Show me", then the app's feedback as the reveal (React; inline-styled, in a portal) |
 | `@tools/shared/components/StepDrill` | `StepList` (the step row; locked steps stay visible) and `RuleFeedback` (a miss names the rule and links to it) (React) |
 | `@tools/shared/components/Ladder` | `LadderRungList` — the rungs in order, locked ones visible with what opens them and an "Open anyway" button (React) |
 | `@tools/shared/components/ReaderSettingsPanel` | The readers' "Reader settings" button and its panel of switches, in groups (`popupSettingsGroup` is the Word popup group both sites show), with an optional one-time notice under the button (React; inline-styled, accent passed in) |
@@ -312,6 +314,23 @@ Bible against OSHB's parsing (its `src/lib/verb-parse.ts`; see its CLAUDE.md,
   Review Missed, which word is highlighted, scrolling, the highlight cleared on
   close) are tested once, in `InlineParseQuiz.test.tsx`. #204 (the GNT reader)
   mounts the same thing.
+
+### Parse first in the reader
+
+greek.tools' GNT reader has a **Parse first** toggle (#204): with it on, tapping
+a verb opens a dialog that asks its parsing and lexical form before anything
+shows them; the feedback is the reveal. hebrew.tools' counterpart is #191. The
+flow is shared (`@tools/shared/parse-before-reveal`,
+`components/ParseBeforeReveal`); the question, the grading and the feedback are
+each app's own parse-drill screens.
+
+- **The mode is per visit.** It starts off, is never stored and is not in the
+  synced reader settings, so it is a toolbar toggle, not a panel switch, and
+  the first render matches the server's.
+- **A word is asked once a visit.** Answered or "Show me" (which counts as a
+  miss), it opens the ordinary popup from then on. Closed unanswered, it asks
+  again on the next tap.
+- **Words that are not verbs open the popup as usual.**
 
 ### The paradigm ladder
 

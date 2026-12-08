@@ -1,4 +1,5 @@
 import { ParseProgress, ParseSelect } from '@tools/shared/components/ParseDrill';
+import type { ReactNode } from 'react';
 import { splitWordPunct } from '../data/morphgnt';
 import type {
   GNTCase,
@@ -41,6 +42,10 @@ interface Props {
    * with the target marked (/daily, #249), so it is not shown twice.
    */
   showContext?: boolean;
+  /** Draw "1 of 20" above the form. Off where one word is asked on its own (#204). */
+  showProgress?: boolean;
+  /** More fields under the parse, before Submit: the reader's lexical form (#204). */
+  extraFields?: ReactNode;
 }
 
 export default function GNTParseQuestion({
@@ -51,6 +56,8 @@ export default function GNTParseQuestion({
   onChange,
   onSubmit,
   showContext = true,
+  showProgress = true,
+  extraFields,
 }: Props) {
   const selectedMood = answer.mood as GNTMood | '';
   const isFiniteMood = selectedMood && FINITE_MOODS.includes(selectedMood);
@@ -72,7 +79,7 @@ export default function GNTParseQuestion({
 
   return (
     <div className="max-w-lg mx-auto space-y-6">
-      <ParseProgress index={index} total={total} />
+      {showProgress && <ParseProgress index={index} total={total} />}
 
       {/* ── Verse context ────────────────────────────────────────────────── */}
       {showContext && (
@@ -191,6 +198,7 @@ export default function GNTParseQuestion({
             </>
           )}
         </div>
+        {extraFields}
       </div>
 
       {/* ── Submit ──────────────────────────────────────────────────────── */}

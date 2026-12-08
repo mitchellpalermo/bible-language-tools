@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { GNTParseAnswer, GNTParseItem, GNTParseResult } from '../lib/gnt-parse';
 import {
   GNT_CASE_LABELS,
@@ -17,12 +18,18 @@ export default function GNTFeedback({
   result,
   onNext,
   isLast,
+  nextLabel,
+  extraRows,
 }: {
   item: GNTParseItem;
   answer: GNTParseAnswer;
   result: GNTParseResult;
   onNext: () => void;
   isLast: boolean;
+  /** The button's label, where neither "Next Form" nor "See Results" fits (#204). */
+  nextLabel?: string;
+  /** More marked rows after the parse: the reader's lexical form (#204). */
+  extraRows?: ReactNode;
 }) {
   const vocab = vocabLookup.get(item.lemma);
   const isFiniteVerb = item.type === 'finite';
@@ -114,6 +121,7 @@ export default function GNTFeedback({
             />
           </>
         )}
+        {extraRows}
       </div>
 
       {/* Verdict */}
@@ -146,13 +154,13 @@ export default function GNTFeedback({
         onClick={onNext}
         className="w-full py-3 rounded-xl text-base font-bold bg-[var(--color-accent)] text-white hover:opacity-90 transition-opacity"
       >
-        {isLast ? 'See Results' : 'Next Form'}
+        {nextLabel ?? (isLast ? 'See Results' : 'Next Form')}
       </button>
     </div>
   );
 }
 
-function FeedbackRow({
+export function FeedbackRow({
   property,
   correct,
   given,

@@ -311,6 +311,27 @@ the repo CLAUDE.md, "Decks built from the text"; what is here:
 - **The picker shows only while a sourced deck that spans chapters is on**, and
   only once its book has loaded.
 
+## Parse first in the reader (#204)
+
+The **Parse first** toggle in the GNT reader's toolbar asks a tapped verb's
+parsing before the popup shows it. The shared flow is described in the repo
+CLAUDE.md ("Parse first in the reader"). What is Greek:
+
+| File | What it owns |
+|---|---|
+| `src/lib/reader-parse.ts` | The lexical-form field and its grading, `readerVerbAt`, the attempt-log concept, the starter chapters |
+| `src/components/ReaderParse.tsx` | `GNTParseQuestion` and `GNTFeedback` (the /parse/gnt screens) plus the lexical form, in the shared dialog |
+| `src/components/GreekAnswerInput.tsx` | The Beta Code text box, moved out of `ParadigmQuiz` so the lexical form can use it |
+
+- **The parse is graded by `gradeGNTAnswer`**, so the #46 syncretisms and the
+  middle/passive rule apply exactly as on /parse/gnt. No second parser.
+- **The lexical form is compared on letters only**: accents and breathings are
+  not marked, final sigma is applied, and blank is a miss. MorphGNT's lemma is
+  the key. It counts toward "all correct".
+- **Every answer is logged** as `parse/reader/<tense>-<voice>-<mood>`, its own
+  namespace as `/daily`'s is, and sends `gnt_reader_parse_answered`;
+  `gnt_reader_parse_first_toggled` marks the switch. Stable: do not rename.
+
 ## Parse history and the shared attempt log (#209)
 
 Parse history is a per-passage `{ correct, total }` pair (`greek-tools-focus-parse-v1`),

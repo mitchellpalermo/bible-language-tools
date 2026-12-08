@@ -20,17 +20,11 @@ import { LadderRungList } from '@tools/shared/components/Ladder';
 import { type LadderProgress, rungStates } from '@tools/shared/ladder';
 import { useStoredState } from '@tools/shared/use-stored-state';
 import posthog from 'posthog-js';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { verbParadigms } from '../data/grammar';
 import { LADDER_RUNG_IDS, LADDER_RUNGS } from '../data/paradigm-ladder';
 import { logAttempts } from '../lib/attempt-log';
-import {
-  applyFinalSigma,
-  checkAnswer,
-  processGreekInput,
-  processGreekKey,
-  translateGreekInput,
-} from '../lib/greek-input';
+import { applyFinalSigma, checkAnswer } from '../lib/greek-input';
 import {
   type LadderOutcome,
   ladderNote,
@@ -52,6 +46,7 @@ import {
 } from '../lib/paradigm-quiz';
 import { defaultQuizSettings, loadQuizSettings, saveQuizSettings } from '../lib/quiz-settings';
 import ErrorBoundary from './ErrorBoundary';
+import GreekAnswerInput from './GreekAnswerInput';
 import type { Mood } from './grammar/VerbParadigmGrid';
 import VerbParadigmGrid from './grammar/VerbParadigmGrid';
 
@@ -259,94 +254,17 @@ interface CellInputProps {
   disabled?: boolean;
 }
 
-function CellInput({ cellIndex, value, onChange, autoFocus, disabled }: CellInputProps) {
-  const displayValue = applyFinalSigma(value);
-
-  const inputRef = useRef<HTMLInputElement>(null);
-  // Flag set by onKeyDown when it handles a key. Prevents the beforeinput
-  // listener from double-inserting on platforms (e.g. iOS Safari) that fire
-  // both events for the same keystroke even after keydown.preventDefault().
-  const keyHandledRef = useRef(false);
-  // Tracks the display value we expect after our last insert. onChange skips
-  // when it matches — prevents Android IME echo-backs from doubling the word.
-  const lastHandledRef = useRef('');
-
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLInputElement>) => {
-      keyHandledRef.current = false;
-      // append is non-null whenever a Greek key is pressed (processGreekKey contract).
-      const { append } = processGreekKey(e.key, e.ctrlKey || e.metaKey);
-      if (append !== null) {
-        e.preventDefault();
-        const next = value + append;
-        lastHandledRef.current = applyFinalSigma(next);
-        onChange(cellIndex, next);
-        keyHandledRef.current = true;
-      }
-    },
-    [cellIndex, value, onChange],
+function CellInput({ cellIndex, value, onChange, disabled }: CellInputProps) {
+  const handleChange = useCallback(
+    (raw: string) => onChange(cellIndex, raw),
+    [cellIndex, onChange],
   );
-
-  // Android soft keyboards fire keydown with key="Unidentified", so onKeyDown
-  // is a no-op. The native beforeinput event carries the actual character in
-  // InputEvent.data on all platforms. We use a native listener (not React's
-  // onBeforeInput prop, which is a synthetic composite event from keypress/
-  // textInput, not the native beforeinput) so it fires correctly on Android.
-  // The keyHandledRef guard ensures onKeyDown and this handler are mutually
-  // exclusive — safe even if a browser fires both after keydown.preventDefault().
-  useEffect(() => {
-    const el = inputRef.current;
-    if (!el) return;
-    const handler = (e: Event) => {
-      if (keyHandledRef.current) {
-        keyHandledRef.current = false;
-        return;
-      }
-      const ie = e as unknown as InputEvent;
-      if (ie.inputType !== 'insertText' || !ie.data) return;
-      // Multi-char data means the Android IME is committing a buffered word.
-      if (ie.data.length > 1) {
-        e.preventDefault();
-        const next = value + translateGreekInput(ie.data!);
-        lastHandledRef.current = applyFinalSigma(next);
-        onChange(cellIndex, next);
-        return;
-      }
-      const { preventDefault, append } = processGreekInput(ie.data);
-      if (preventDefault) {
-        e.preventDefault();
-        const next = value + append!;
-        lastHandledRef.current = applyFinalSigma(next);
-        onChange(cellIndex, next);
-      }
-    };
-    el.addEventListener('beforeinput', handler);
-    return () => el.removeEventListener('beforeinput', handler);
-  }, [cellIndex, value, onChange]);
-
   return (
-    <input
-      ref={inputRef}
-      type="text"
-      value={displayValue}
-      onKeyDown={handleKeyDown}
-      onChange={(e) => {
-        if (e.target.value === lastHandledRef.current) return;
-        onChange(cellIndex, translateGreekInput(e.target.value));
-      }}
+    <GreekAnswerInput
+      value={value}
+      onChange={handleChange}
       disabled={disabled}
-      spellCheck={false}
-      autoComplete="off"
-      autoCorrect="off"
-      className="w-full text-center text-base rounded border-2 px-1 py-0.5 focus:outline-none transition-colors"
-      style={{
-        color: 'var(--color-greek)',
-        fontFamily: 'var(--font-greek)',
-        borderColor: 'var(--color-accent)',
-        background: 'var(--color-bg)',
-        minWidth: '5rem',
-      }}
-      aria-label={`Answer for cell ${cellIndex}`}
+      ariaLabel={`Answer for cell ${cellIndex}`}
     />
   );
 }
