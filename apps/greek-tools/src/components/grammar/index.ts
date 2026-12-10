@@ -2,6 +2,7 @@ export { default as AdjParadigmCard } from './AdjParadigmCard';
 export { default as DescriptionBar } from './DescriptionBar';
 export { default as EndingsToggle } from './EndingsToggle';
 export { default as GenderedPronounCard } from './GenderedPronounCard';
+export { default as NounParadigmCard } from './NounParadigmCard';
 export { default as NumberToggle } from './NumberToggle';
 export { default as ParadigmHeading } from './ParadigmHeading';
 export { default as ParticipleParadigmCard } from './ParticipleParadigmCard';

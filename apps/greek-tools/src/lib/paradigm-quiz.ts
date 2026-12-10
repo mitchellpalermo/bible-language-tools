@@ -28,6 +28,7 @@ import {
   personalPronouns12,
   verbParadigms,
 } from '../data/grammar';
+import { nounParadigmWith } from '../data/noun-examples';
 
 // The table model and the blanking logic are shared with hebrew-tools; what is
 // Greek about this file is which tables exist and how they are built.
@@ -55,10 +56,19 @@ export type CellResult = 'correct' | 'accent-only' | 'wrong';
 // Table builders
 // ---------------------------------------------------------------------------
 
-/** Build all available TableModels from grammar data. */
-export function buildTableModels(): TableModel[] {
+/**
+ * Build all available TableModels from grammar data.
+ *
+ * `nounExamples` (pattern id → lemma) swaps the word a noun table is shown
+ * with (`src/data/noun-examples.ts`). It changes the label and the answers,
+ * never the id or the shape: ladder progress and the attempt log are kept
+ * under the id and the row and column positions.
+ */
+export function buildTableModels(
+  nounExamples: Readonly<Record<string, string>> = {},
+): TableModel[] {
   return [
-    ...buildNounTables(),
+    ...buildNounTables(nounExamples),
     ...buildAdjTables(),
     ...buildVerbTables(),
     // Contract verb and liquid verb tables excluded for now
@@ -70,17 +80,19 @@ export function buildTableModels(): TableModel[] {
 }
 
 /** Noun paradigms: rows = cases, cols = [Singular, Plural]. */
-function buildNounTables(): TableModel[] {
-  return nounParadigms.map((p) => ({
-    id: `noun-${p.id}`,
-    label: p.name,
-    category: 'noun' as const,
-    cols: NUMBERS.map((n) => NUM_LABELS[n]),
-    rows: CASES.map((c) => ({
-      label: CASE_LABELS[c],
-      answers: NUMBERS.map((n) => p.forms[c][n].full),
-    })),
-  }));
+function buildNounTables(nounExamples: Readonly<Record<string, string>>): TableModel[] {
+  return nounParadigms
+    .map((pattern) => nounParadigmWith(pattern, nounExamples[pattern.id]))
+    .map((p) => ({
+      id: `noun-${p.id}`,
+      label: p.name,
+      category: 'noun' as const,
+      cols: NUMBERS.map((n) => NUM_LABELS[n]),
+      rows: CASES.map((c) => ({
+        label: CASE_LABELS[c],
+        answers: NUMBERS.map((n) => p.forms[c][n].full),
+      })),
+    }));
 }
 
 /**
