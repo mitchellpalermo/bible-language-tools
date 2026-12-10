@@ -614,8 +614,8 @@ describe('ParadigmQuiz — the ladder', () => {
     const rungs = within(screen.getByRole('list', { name: 'Ladder rungs' })).getAllByRole(
       'listitem',
     );
-    expect(rungs).toHaveLength(23);
-    expect(rungs.filter((r) => r.dataset.locked)).toHaveLength(22);
+    expect(rungs).toHaveLength(24);
+    expect(rungs.filter((r) => r.dataset.locked)).toHaveLength(23);
     expect(within(rungs[1]).getByText(/2 clean writes of rung 1 \(0 of 2/)).toBeInTheDocument();
     expect(within(rungs[0]).getByText('24 forms')).toBeInTheDocument();
   });
@@ -634,7 +634,7 @@ describe('ParadigmQuiz — the ladder', () => {
     const user = userEvent.setup();
     await openLadder(user);
 
-    const rung = screen.getByRole('listitem', { name: 'Rung 5, locked' });
+    const rung = screen.getByRole('listitem', { name: 'Rung 6, locked' });
     await user.click(within(rung).getByRole('button', { name: 'Open anyway' }));
     await user.click(screen.getByRole('button', { name: /Easy/i }));
     await user.click(screen.getByRole('button', { name: /Start Quiz/i }));

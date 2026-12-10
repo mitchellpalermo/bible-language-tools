@@ -28,8 +28,15 @@
 // minutes of work, and "two clean writes" means the same thing on all of them.
 // Not on the ladder, though still in the quiz: νεανίας (the 1st-declension
 // masculine), the subjunctive, imperative and infinitive tables, the other
-// participles, and the remaining pronouns. An eta-stem noun (#41) has no table
-// yet, so it has no rung.
+// participles, and the remaining pronouns.
+//
+// **φωνή (#41) was inserted after the ladder shipped**, between ἡμέρα and δόξα,
+// so a student could reach δόξα's mixed α/η pattern having written both of its
+// halves. A rung opens on the writes of the rung directly below, so the
+// insertion re-locked δόξα for students who had opened it through ἡμέρα; their
+// δόξα writes were kept, and "Open anyway" reopens it. Mitch accepted that
+// (Dec 2026) over leaving the table off the ladder. A later insertion costs the
+// same: the rung above it re-locks.
 
 export interface LadderRungSpec {
   /** The `TableModel` id. Stable: ladder progress is stored under it. */
@@ -43,9 +50,10 @@ export const LADDER_RUNGS: readonly LadderRungSpec[] = [
   { id: 'noun-2m-os', detail: '2nd declension masculine: the pattern the article mirrors' },
   { id: 'noun-2n-on', detail: '2nd declension neuter: same endings, with neuter rules' },
   { id: 'noun-1f-alpha-pure', detail: '1st declension feminine: α stays α through the singular' },
+  { id: 'noun-1f-eta', detail: '1st declension feminine: η through the singular, α-type plural' },
   {
     id: 'noun-1f-alpha-impure',
-    detail: '1st declension feminine: α turns to η in the genitive and dative',
+    detail: '1st declension feminine: α in nominative and accusative, η in genitive and dative',
   },
   { id: 'noun-3-mute', detail: '3rd declension: a stem ending in a stop, so the stem shows' },
   { id: 'noun-3-i-stem', detail: '3rd declension: ι-stem' },
