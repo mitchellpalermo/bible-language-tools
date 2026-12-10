@@ -1,0 +1,64 @@
+---
+import { supportLinks } from '../data/support';
+import Layout from '../layouts/Layout.astro';
+
+const { oneTime, monthly, manage } = supportLinks;
+---
+
+<Layout title="Support · Bible Language Tools" description="Support Bible Language Tools with a one-time or monthly gift.">
+  <section class="hero">
+    <h1>Support</h1>
+  </section>
+
+  <article class="support col-narrow">
+    <!-- MITCH: your words go here, in place of this placeholder. -->
+    <div class="placeholder" data-placeholder>Your words: why the project asks for support.</div>
+
+    <div class="gifts">
+      <section class="gift" aria-labelledby="give-once">
+        <h2 id="give-once">Give once</h2>
+        <!-- MITCH: optional words of your own about a one-time gift. -->
+        {
+          oneTime ? (
+            <a class="button" href={oneTime}>Give once</a>
+          ) : (
+            <div class="placeholder" data-placeholder>One-time Payment Link (src/data/support.ts)</div>
+          )
+        }
+      </section>
+
+      <section class="gift" aria-labelledby="give-monthly">
+        <h2 id="give-monthly">Give monthly</h2>
+        <!-- MITCH: optional words of your own about a monthly gift. -->
+        {
+          monthly.length > 0 ? (
+            <div class="tiers">
+              {monthly.map((tier) => (
+                <a class="button" href={tier.url}>
+                  {tier.label}
+                </a>
+              ))}
+            </div>
+          ) : (
+            <div class="placeholder" data-placeholder>Monthly Payment Links (src/data/support.ts)</div>
+          )
+        }
+      </section>
+    </div>
+
+    <ul class="fine">
+      <li>
+        Payments are handled by Stripe. Your card details go to Stripe and never reach this site. See
+        <a href="https://stripe.com/privacy">Stripe’s privacy policy</a>.
+      </li>
+      <li>Bible Language Tools is not a tax-exempt organization, so gifts are not tax-deductible.</li>
+      {
+        manage && (
+          <li>
+            You can change or cancel a monthly gift at any time: <a href={manage}>manage your monthly gift</a>.
+          </li>
+        )
+      }
+    </ul>
+  </article>
+</Layout>

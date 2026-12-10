@@ -57,7 +57,7 @@ const year = new Date().getFullYear();
 
     <footer>
       <div class="col">
-        <span>&copy; {year} Bible Language Tools</span>
+        <span>&copy; {year} Bible Language Tools · <a href="/support">Support</a></span>
         <span>{apps.map((app, i) => <>{i > 0 && ' · '}<a href={app.url}>{hostOf(app.url)}</a></>)}</span>
       </div>
     </footer>

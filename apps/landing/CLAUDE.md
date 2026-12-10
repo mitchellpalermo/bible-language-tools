@@ -32,6 +32,26 @@ duplicates the cards), and a flat variant with a white header and no card strip,
 - **No copy that praises itself.** Mitch cut "small, careful" from the lede as silly; keep the
   text plain and descriptive.
 
+## Support page (`/support`)
+
+Donations for both apps go through one page here (Dec 2026). Mitch takes them as a sole
+proprietor, so gifts are **not tax-deductible**, and the page says so. A gift unlocks nothing in
+either app. Both apps' footers link to `https://biblelanguage.tools/support`.
+
+- **The links are data.** `src/data/support.ts` holds the Stripe Payment Links (one-time,
+  donor's choice of amount; one per monthly amount) and the customer portal's login link.
+  `supportLinkProblems` (tested) refuses anything that is not a Stripe URL, and refuses monthly
+  links with no manage link, because a monthly donor must be able to cancel without writing in.
+- **Plain links, never Stripe's embedded checkout.** The page loads nothing from Stripe, so the
+  CSP in `public/_headers` is unchanged. Embedding would mean allowing `js.stripe.com` and
+  framing, which this site's "only Google Fonts" rule is meant to avoid.
+- **The appeal is Mitch's own writing.** The dashed `.placeholder` boxes (and the `MITCH:`
+  comments) mark where his words go. Do not draft text for them. The fine print (Stripe
+  handles the payment; gifts are not tax-deductible; how to cancel) is the only text written for
+  him, and it is factual.
+- **No placeholder may ship.** A dashed box on the live page means a link or his words are
+  missing.
+
 ## Deployment
 
 Its own Worker (`bible-language-tools`, named for the app; the D1 database of the same name belongs to the other two), serving `dist/` as static assets, deployed by
