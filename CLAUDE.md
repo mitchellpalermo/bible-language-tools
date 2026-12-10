@@ -92,6 +92,7 @@ import NumberToggle from '@tools/shared/components/NumberToggle';
 | `@tools/shared/apple-sign-in` | Sign in with Apple's settings and client secret: `readAppleConfig(env)` (null unless all four `APPLE_*` values are set), `resolveAppleCredentials(env)` for the auth route, the ES256 signing and its per-isolate cache. See "Sign in with Apple" below |
 | `@tools/shared/origin-check` | `crossSiteRefusal(request)` — Astro's cross-site form check, run by each app's middleware with Apple's callback exempt; `CROSS_SITE_POST_PATHS`. See "Sign in with Apple" below |
 | `@tools/shared/reset-progress` | `resetSrsProgress` and `isResetConfirmed` — erase the SRS store, this browser first, then the account copy via `DELETE`; a server failure never undoes the local reset |
+| `@tools/shared/sources` | The credits each app owes its sources (Dec 2026): the `Source` shape, `LICENSES`, `sourceProblems` (each app's `src/data/sources.test.ts` runs it) and `sourcesIn`. Each app lists its own in `src/data/sources.ts`, drawn on `/sources` by `components/SourcesList.astro`, linked from the footer. A new data source, font or textbook gets an entry there, with the credit its license asks for |
 | `@tools/shared/nav` | `NavLink` type and the active-route predicates the nav renders with |
 | `@tools/shared/nav-menu` | `initNavMenu()` — DOM controller for the mobile drawer |
 | `@tools/shared/ink` | Stylus writing engine — stroke capture, palm rejection, smoothing, variable-width rendering, geometric scoring, and the `ScriptPack` type |
@@ -133,7 +134,7 @@ Each app's localStorage storage functions stay app-specific (different key names
 
 **Where a module does need storage, the shape is a factory over a key**, not a hardcoded one — `createQuizSettings(storageKey)`, `createFlashcardSettings(storageKey)`, `createDailyStreak(storageKey)`. Both apps run the feature; neither may read the other's progress. A student who studies Greek and Hebrew has two streaks, and a shared key would let either one carry the other.
 
-`SiteNav.astro` and `MorphWordmark.astro` are the `.astro` components in the package; the rest are React.
+`SiteNav.astro`, `MorphWordmark.astro` and `SourcesList.astro` are the `.astro` components in the package; the rest are React.
 
 ### Clipping boxes size from their content
 

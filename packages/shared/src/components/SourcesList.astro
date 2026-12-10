@@ -1,0 +1,92 @@
+---
+/**
+ * The credits on each app's /sources page, grouped. Plain scoped CSS with
+ * fallback-bearing tokens: Tailwind does not scan packages/shared.
+ */
+import { SOURCE_GROUPS, type Source, sourcesIn } from '../sources';
+
+interface Props {
+  sources: Source[];
+}
+
+const { sources } = Astro.props;
+const groups = SOURCE_GROUPS.map((g) => ({ ...g, items: sourcesIn(sources, g.id) })).filter(
+  (g) => g.items.length > 0,
+);
+---
+
+<div class="sources">
+  {
+    groups.map((group) => (
+      <section aria-labelledby={`sources-${group.id}`}>
+        <h2 id={`sources-${group.id}`}>{group.title}</h2>
+        <ul>
+          {group.items.map((s) => (
+            <li>
+              <h3>
+                <a href={s.url}>{s.name}</a>
+              </h3>
+              <p class="use">{s.use}</p>
+              <p class="credit">{s.credit}</p>
+              {s.license && (
+                <p class="license">
+                  {s.license.url ? <a href={s.license.url}>{s.license.name}</a> : s.license.name}
+                </p>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))
+  }
+</div>
+
+<style>
+  .sources {
+    line-height: 1.7;
+    color: var(--color-text, #1e1b4b);
+  }
+  h2 {
+    font-size: 1.125rem;
+    font-weight: 700;
+    margin: 2rem 0 0.75rem;
+  }
+  ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+  li {
+    background: var(--color-bg-card, #ffffff);
+    border: 1px solid var(--color-border, #e5e7eb);
+    border-radius: 0.75rem;
+    padding: 1rem 1.25rem;
+  }
+  h3 {
+    font-size: 1rem;
+    font-weight: 700;
+    margin: 0 0 0.25rem;
+  }
+  a {
+    color: var(--color-primary, #1d4ed8);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  a:hover {
+    opacity: 0.75;
+  }
+  p {
+    margin: 0;
+  }
+  .use {
+    margin-bottom: 0.4rem;
+  }
+  .credit,
+  .license {
+    font-size: 0.875rem;
+    color: var(--color-text-muted, #6b7280);
+  }
+</style>

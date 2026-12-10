@@ -1,0 +1,13 @@
+---
+import SourcesList from '@tools/shared/components/SourcesList.astro';
+import { sources } from '../data/sources';
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="Sources" description="The texts, data, textbooks and fonts hebrew.tools is built on, and their licenses.">
+  <div class="max-w-2xl pb-12">
+    <h1 class="text-3xl font-bold mb-2" style="color: var(--color-primary);">Sources</h1>
+    <p class="text-text-muted">hebrew.tools is built on the work of others. These are its sources, and the credit each one asks for.</p>
+    <SourcesList sources={sources} />
+  </div>
+</Layout>
