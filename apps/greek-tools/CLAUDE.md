@@ -362,6 +362,40 @@ Rules worth keeping:
 - **The corpus is gitignored.** `pnpm --filter greek-tools exec node scripts/build-morphgnt.mjs` builds it; CI does so before the tests, and `src/test/corpus.test.ts` fails there if it is missing, so the checks cannot quietly skip.
 - **A Greek instructor still needs to review** the order and the forms the corpus cannot vouch for (see the PR for the list).
 
+## Noun example words
+
+Each noun pattern on `/grammar` and in the paradigm quiz can be shown with
+another common NT word: the η pattern as φωνή, γραφή, ἀρχή or ψυχή, the
+2nd-declension masculine as λόγος, ἄνθρωπος, κύριος or θεός, and so on. The
+"Example word" picker sits under each noun table's header on `/grammar`, and
+under the card list in the quiz once a noun is selected (Nouns tab or Ladder).
+
+| File | What it holds |
+|---|---|
+| `src/data/noun-examples.ts` | `NOUN_ALTERNATES` (the other words, by pattern id), `nounExamples`, `nounParadigmWith` |
+| `src/data/noun-examples.test.ts` | Every word's forms against the Greek New Testament, with `UNATTESTED` |
+| `src/lib/noun-example-choice.ts` | The stored choice, `greek-tools-noun-examples-v1`, and `useNounExampleChoice` |
+| `src/components/grammar/NounParadigmCard.tsx`, `NounExamplePicker.tsx` | The Grammar page's noun table and the picker both pages use |
+
+- **Every form is written out by hand.** Not built from a stem (the accent
+  moves: ἄνθρωπος, ἀνθρώπου) and not taken from MorphGNT (it lacks many plurals
+  and vocatives). A form the text does not use is named in the test's
+  `UNATTESTED`; one that is neither named nor attested fails, as on the ladder.
+  `src/test/paradigm-attestation.ts` is the lookup both tests share.
+- **The table id never changes with the word.** `buildTableModels(choice)`
+  swaps the label and the answers only, so a clean write of καρδία counts for
+  the ἡμέρα rung and the attempt log keeps `paradigm/noun-1f-alpha-pure/r<row>c<col>`.
+- **The analytics label does not change either.** `paradigm_quiz_started` and
+  `paradigm_quiz_answered` keep the pattern's own label, so each paradigm stays
+  one series, and add `example_word` when another word was shown.
+- **A word is named by its nominative singular**, which is what is stored. Never
+  respell one: a stored word that no longer matches reads as the default.
+- **The choice is local and never synced**, one object shared by both pages, read
+  through `useStoredState` and seeded in `src/test/hydration.test.tsx`.
+- A pattern with no other words (νεανίας) draws no picker. Lists stay at 3–5
+  words a pattern; a word can carry its own gender (πούς is masculine in the
+  feminine σάρξ's pattern), which the Grammar page's article follows.
+
 ## Today's Session (#197)
 
 `/today` runs one session sized to a time budget (20, 45 or 90 minutes): due

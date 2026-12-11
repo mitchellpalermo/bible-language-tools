@@ -31,6 +31,7 @@ import {
   processGreekKey,
   translateGreekInput,
 } from '../lib/greek-input';
+import { type NounExampleChoice, useNounExampleChoice } from '../lib/noun-example-choice';
 import {
   type LadderOutcome,
   ladderNote,
@@ -52,6 +53,7 @@ import {
 } from '../lib/paradigm-quiz';
 import { defaultQuizSettings, loadQuizSettings, saveQuizSettings } from '../lib/quiz-settings';
 import ErrorBoundary from './ErrorBoundary';
+import NounExamplePicker from './grammar/NounExamplePicker';
 import type { Mood } from './grammar/VerbParadigmGrid';
 import VerbParadigmGrid from './grammar/VerbParadigmGrid';
 
@@ -476,6 +478,8 @@ interface ParadigmSelectorProps {
   density: Density;
   onDensityChange: (d: Density) => void;
   ladder: LadderProgress;
+  nounExample: NounExampleChoice;
+  onNounExampleChange: (patternId: string, lemma: string) => void;
   onStart: (table: TableModel, density: Density) => void;
 }
 
@@ -485,9 +489,11 @@ function ParadigmSelector({
   density,
   onDensityChange,
   ladder,
+  nounExample,
+  onNounExampleChange,
   onStart,
 }: ParadigmSelectorProps) {
-  const tables = useMemo(() => buildTableModels(), []);
+  const tables = useMemo(() => buildTableModels(nounExample), [nounExample]);
   const [activeCategory, setActiveCategory] = useState<Tab>('noun');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [activeMood, setActiveMood] = useState<Mood>('indicative');
@@ -504,6 +510,8 @@ function ParadigmSelector({
     [tables],
   );
   const selected = (isLadder ? rungTables : filtered).find((t) => t.id === selectedId) ?? null;
+  // A noun table's pattern id, for the example-word picker (`noun-1f-eta` → `1f-eta`).
+  const nounPatternId = selected?.category === 'noun' ? selected.id.replace(/^noun-/, '') : null;
 
   // Split verb tables into grid-eligible (standard λύω conjugations) and supplemental
   const verbGridIds = useMemo(() => new Set(verbParadigms.map((p) => `verb-${p.id}`)), []);
@@ -660,6 +668,15 @@ function ParadigmSelector({
         </>
       ) : (
         paradigmCards(filtered)
+      )}
+
+      {/* Which word the selected noun pattern is written with */}
+      {nounPatternId && (
+        <NounExamplePicker
+          patternId={nounPatternId}
+          value={nounExample[nounPatternId]}
+          onChange={(lemma) => onNounExampleChange(nounPatternId, lemma)}
+        />
       )}
 
       {/* Settings + start button */}
@@ -940,6 +957,28 @@ function ScoreBadge({ correct, accentOnly, wrong, total, accentStrict }: ScoreBa
 }
 
 // ---------------------------------------------------------------------------
+// Analytics
+// ---------------------------------------------------------------------------
+
+/** Every table's label as shown with its own word, by id. */
+const DEFAULT_LABELS = new Map(buildTableModels().map((t) => [t.id, t.label]));
+
+/**
+ * The label the events have always carried. A noun shown with another example
+ * word keeps its pattern's label, so each paradigm stays one series in PostHog.
+ */
+function analyticsLabel(table: TableModel): string {
+  return DEFAULT_LABELS.get(table.id) ?? table.label;
+}
+
+/** `example_word`, only when a noun is shown with a word other than its own. */
+function exampleWord(table: TableModel): { example_word?: string } {
+  return analyticsLabel(table) === table.label
+    ? {}
+    : { example_word: table.rows[0].answers[0] ?? '' };
+}
+
+// ---------------------------------------------------------------------------
 // ParadigmQuiz — root component
 // ---------------------------------------------------------------------------
 
@@ -971,6 +1010,8 @@ function ParadigmQuizInner() {
     [setSettings],
   );
 
+  const [nounExample, chooseNounExample] = useNounExampleChoice();
+
   const submitted = phase.name === 'results';
 
   const handleStart = useCallback((table: TableModel, density: Density) => {
@@ -981,7 +1022,10 @@ function ParadigmQuizInner() {
     setShowHints(false);
     peekedRef.current = false;
     setPhase({ name: 'quiz', table, cells, density });
-    posthog.capture('paradigm_quiz_started', { quiz_type: table.label });
+    posthog.capture('paradigm_quiz_started', {
+      quiz_type: analyticsLabel(table),
+      ...exampleWord(table),
+    });
   }, []);
 
   const handleInputChange = useCallback((cellIndex: number, raw: string) => {
@@ -1033,7 +1077,8 @@ function ParadigmQuizInner() {
     }
 
     posthog.capture('paradigm_quiz_answered', {
-      paradigm: table.label,
+      paradigm: analyticsLabel(table),
+      ...exampleWord(table),
       correct,
       total: vals.length,
     });
@@ -1075,6 +1120,8 @@ function ParadigmQuizInner() {
         density={density}
         onDensityChange={setDensity}
         ladder={ladder}
+        nounExample={nounExample}
+        onNounExampleChange={chooseNounExample}
         onStart={handleStart}
       />
     );

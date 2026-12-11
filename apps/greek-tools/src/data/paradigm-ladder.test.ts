@@ -1,8 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { buildTableModels, type TableModel } from '../lib/paradigm-quiz';
-import { bareLetters, corpusWords, hasCorpus, plainForm } from '../test/corpus';
-import { CASE_LABELS, CASES, type CaseKey, GENDERS, NUMBERS } from './grammar';
+import { bareLetters, corpusWords, hasCorpus } from '../test/corpus';
+import { attestedAfterAll, cellsOf, unattestedForms } from '../test/paradigm-attestation';
 import { LADDER_RUNG_IDS, LADDER_RUNGS } from './paradigm-ladder';
 
 const tables = new Map(buildTableModels().map((t) => [t.id, t]));
@@ -107,41 +107,6 @@ const LEMMA: Record<string, string> = {
   'pronoun-outos': 'οὗτος',
 };
 
-const CASE_CODE: Record<CaseKey, string> = { nom: 'N', gen: 'G', dat: 'D', acc: 'A', voc: 'V' };
-const caseOfLabel = (label: string) => CASES.find((c) => CASE_LABELS[c] === label) as CaseKey;
-
-interface Cell {
-  /** `<case label>/<column>`, with the number for a table that groups its columns. */
-  key: string;
-  form: string;
-  /** MorphGNT case, number and gender codes; gender is '' where the table has no gender columns. */
-  case: string;
-  number: string;
-  gender: string;
-}
-
-/** Every cell of a table with the case, number and gender it claims to be. */
-function cellsOf(id: string): Cell[] {
-  const t = table(id);
-  const out: Cell[] = [];
-  for (const row of t.rows) {
-    row.answers.forEach((form, ci) => {
-      if (form === null) return;
-      const hasGroups = t.colGroups !== undefined;
-      const number = hasGroups ? NUMBERS[Math.floor(ci / GENDERS.length)] : NUMBERS[ci];
-      const gender = hasGroups ? GENDERS[ci % GENDERS.length] : undefined;
-      out.push({
-        key: `${row.label}/${hasGroups ? `${number === 'sg' ? 'Sg' : 'Pl'} ` : ''}${t.cols[ci]}`,
-        form,
-        case: CASE_CODE[caseOfLabel(row.label)],
-        number: number === 'sg' ? 'S' : 'P',
-        gender: gender ? gender.toUpperCase() : '',
-      });
-    });
-  }
-  return out;
-}
-
 /**
  * Forms the New Testament does not use in that case, number and gender, though
  * they are the regular forms: the plurals of nouns it uses mostly in the
@@ -185,47 +150,13 @@ describe.skipIf(!hasCorpus)(
 
     for (const [id, lemma] of Object.entries(LEMMA)) {
       it(`${id}: every form is attested for ${lemma} in its case and number, or named as unattested`, () => {
-        const missing: string[] = [];
-        for (const cell of cellsOf(id)) {
-          // 'ἐμοῦ / μου': the stressed and the short form are both forms of the cell.
-          const alternates = cell.form.split(' / ').map((f) => plainForm(f));
-          for (const form of alternates) {
-            const found = words.some(
-              (w) =>
-                w.lemma === lemma &&
-                w.form === form &&
-                // MorphGNT tags a vocative only where it differs from the
-                // nominative, so a vocative cell is attested by the form itself.
-                (cell.case === 'V' || w.parsing[4] === cell.case) &&
-                w.parsing[5] === cell.number &&
-                (cell.gender === '' || w.parsing[6] === cell.gender),
-            );
-            if (!found) missing.push(`${cell.key}=${form}`);
-          }
-        }
-        expect(missing).toEqual(UNATTESTED[id] ?? []);
+        expect(unattestedForms(words, lemma, table(id))).toEqual(UNATTESTED[id] ?? []);
       });
     }
 
     it('keeps UNATTESTED honest: a form listed there is really not in the text', () => {
-      // A listed form that the text does attest means the list is stale, and a
-      // stale list would let a later typo through under the same name.
       for (const [id, listed] of Object.entries(UNATTESTED)) {
-        const lemma = LEMMA[id];
-        for (const entry of listed) {
-          const form = plainForm(entry.split('=')[1]);
-          const cell = cellsOf(id).find((c) => `${c.key}=${plainForm(c.form)}` === entry);
-          expect(cell, `${id} ${entry} is a cell of the table`).toBeDefined();
-          const found = words.some(
-            (w) =>
-              w.lemma === lemma &&
-              w.form === form &&
-              (cell?.case === 'V' || w.parsing[4] === cell?.case) &&
-              w.parsing[5] === cell?.number &&
-              (cell?.gender === '' || w.parsing[6] === cell?.gender),
-          );
-          expect(found, `${id} ${entry} is attested after all`).toBe(false);
-        }
+        expect(attestedAfterAll(words, LEMMA[id], table(id), listed), id).toEqual([]);
       }
     });
   },
@@ -305,7 +236,7 @@ describe.skipIf(!hasCorpus)('the verb rungs against the endings of other verbs i
 
   it('the present active participle: every ending is attested for its case, number and gender', () => {
     const missing: string[] = [];
-    for (const cell of cellsOf('participle-pres-act-ptc')) {
+    for (const cell of cellsOf(table('participle-pres-act-ptc'))) {
       const found = tail(cell.form).some((ending) =>
         words.some(
           (w) =>

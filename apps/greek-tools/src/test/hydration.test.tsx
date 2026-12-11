@@ -40,6 +40,7 @@ import { vocabulary } from '../data/vocabulary';
 import { deckChapterMemory } from '../lib/deck-chapters';
 import { DEFAULT_SELECTION, saveSelection } from '../lib/deck-selection';
 import { saveFlashcardSettings } from '../lib/flashcard-settings';
+import { saveNounExampleChoice } from '../lib/noun-example-choice';
 import { saveLadderProgress } from '../lib/paradigm-ladder';
 import { saveQuizSettings } from '../lib/quiz-settings';
 import { type ReaderSettingKey, readerSettings } from '../lib/reader-settings';
@@ -109,6 +110,10 @@ function seedReturningStudent() {
   // Paradigm ladder (#199): which rungs are open. Read through `useStoredState`,
   // so the Ladder tab must draw every rung locked until hydration has finished.
   saveLadderProgress({ article: 2, 'noun-2m-os': 2, 'noun-2n-on': 1 });
+  // Noun example words: the Grammar page and the paradigm quiz show κύριος and
+  // ψυχή for these patterns, read through `useStoredState`, so the first render
+  // is the patterns' own words (λόγος, φωνή) on both sides.
+  saveNounExampleChoice({ '2m-os': 'κύριος', '1f-eta': 'ψυχή' });
   // Today (#197): a stored budget and a streak, both read after hydration.
   saveBudget(90);
   saveStudyStreak({ streak: 6, lastSessionDate: localDateStr(new Date()) });

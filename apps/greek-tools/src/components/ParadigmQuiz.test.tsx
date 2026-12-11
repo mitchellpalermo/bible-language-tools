@@ -795,3 +795,88 @@ describe('ParadigmQuiz — the ladder', () => {
     expect(log[0]).toMatchObject({ concept: 'paradigm/pronoun-su/r0c0', correct: false });
   });
 });
+
+// ---------------------------------------------------------------------------
+// Example words for the noun patterns
+// ---------------------------------------------------------------------------
+
+describe('ParadigmQuiz — example words', () => {
+  const answersWith = (id: string, lemma: string): string[] =>
+    (
+      buildTableModels({ [id.replace(/^noun-/, '')]: lemma }).find((t) => t.id === id)?.rows ?? []
+    ).flatMap((r) => r.answers.filter((a): a is string => a !== null));
+
+  it('offers a picker only once a noun with other words is selected', async () => {
+    const user = userEvent.setup();
+    render(<ParadigmQuiz />);
+    expect(screen.queryByLabelText('Example word')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /νεανίας/ }));
+    expect(screen.queryByLabelText('Example word')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /ἡμέρα/ }));
+    expect(screen.getByLabelText('Example word')).toHaveValue('ἡμέρα');
+  });
+
+  it('quizzes the word picked, under the pattern’s table id, and remembers it', async () => {
+    const posthog = (await import('posthog-js')).default;
+    const user = userEvent.setup();
+    render(<ParadigmQuiz />);
+    await user.click(screen.getByRole('button', { name: /ἡμέρα/ }));
+    await user.selectOptions(screen.getByLabelText('Example word'), 'καρδία');
+
+    // The card and the start button follow the word, and the card stays selected.
+    expect(screen.getByRole('button', { name: /Start Quiz — .*καρδία/ })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: /Full Recall/i }));
+    await user.click(screen.getByRole('button', { name: /Start Quiz/i }));
+    expect(screen.getByRole('heading', { name: /καρδία/ })).toBeInTheDocument();
+    expect(posthog.capture).toHaveBeenCalledWith('paradigm_quiz_started', {
+      quiz_type: '1st Decl. Feminine — ἡμέρα (α-pure)',
+      example_word: 'καρδία',
+    });
+
+    const answers = answersWith('noun-1f-alpha-pure', 'καρδία');
+    expect(answers).toContain('καρδιῶν');
+    screen.getAllByRole('textbox').forEach((field, i) => {
+      fireEvent.change(field, { target: { value: answers[i] } });
+    });
+    await user.click(screen.getByRole('button', { name: /Submit Answers/i }));
+    expect(screen.getByText('10/10')).toBeInTheDocument();
+
+    // Ladder progress and the attempt log are kept under the pattern.
+    expect(JSON.parse(localStorage.getItem(LADDER_PROGRESS_KEY) ?? '')).toEqual({
+      'noun-1f-alpha-pure': 1,
+    });
+    const log = JSON.parse(localStorage.getItem(ATTEMPT_LOG_KEY) ?? '[]');
+    expect(log[0]).toMatchObject({ concept: 'paradigm/noun-1f-alpha-pure/r0c0', correct: true });
+    expect(JSON.parse(localStorage.getItem('greek-tools-noun-examples-v1') ?? '')).toEqual({
+      '1f-alpha-pure': 'καρδία',
+    });
+  });
+
+  it('keeps the events’ label for a pattern shown with its own word', async () => {
+    const posthog = (await import('posthog-js')).default;
+    vi.mocked(posthog.capture).mockClear();
+    const user = userEvent.setup();
+    render(<ParadigmQuiz />);
+    await user.click(screen.getByRole('button', { name: /λόγος/ }));
+    await user.click(screen.getByRole('button', { name: /Start Quiz/i }));
+    expect(posthog.capture).toHaveBeenCalledWith('paradigm_quiz_started', {
+      quiz_type: '2nd Decl. Masculine — λόγος',
+    });
+  });
+
+  it('shows a stored word on the cards and the ladder rungs', async () => {
+    localStorage.setItem('greek-tools-noun-examples-v1', JSON.stringify({ '2m-os': 'ἄνθρωπος' }));
+    const user = userEvent.setup();
+    render(<ParadigmQuiz />);
+    expect(screen.getByRole('button', { name: /ἄνθρωπος/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /λόγος/ })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Ladder' }));
+    const rung = screen.getByRole('listitem', { name: 'Rung 2, locked' });
+    expect(rung).toHaveTextContent('ἄνθρωπος');
+    await user.click(within(rung).getByRole('button', { name: 'Open anyway' }));
+    expect(screen.getByLabelText('Example word')).toHaveValue('ἄνθρωπος');
+  });
+});
