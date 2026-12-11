@@ -338,7 +338,7 @@ device-local until #200 adds the account endpoint.
 
 ## The paradigm ladder (#199)
 
-The **Ladder** tab on `/paradigms` orders 23 tables by difficulty — the article,
+The **Ladder** tab on `/paradigms` orders 24 tables by difficulty — the article,
 the nouns, the adjectives and the present active participle read as a noun, three
 pronouns, then the verb (active before middle and passive) — and opens each after
 two clean writes of the one below. The unlock rule, the locked-rung list and its

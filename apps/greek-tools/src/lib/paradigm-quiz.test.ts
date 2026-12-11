@@ -57,7 +57,7 @@ describe('buildTableModels', () => {
   it('includes all 9 noun paradigms', () => {
     const tables = buildTableModels();
     const nouns = tables.filter((t) => t.category === 'noun');
-    expect(nouns.length).toBe(9);
+    expect(nouns.length).toBe(10);
   });
 
   it('noun tables have 2 columns (Singular, Plural)', () => {

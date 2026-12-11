@@ -295,6 +295,22 @@ export const nounParadigms: NounParadigm[] = [
     },
   },
   {
+    // The η pattern: η through the whole singular, and the plural is the α
+    // pattern's. The accent sits on the ending, so the endings carry it, as
+    // σάρξ's do below.
+    id: '1f-eta',
+    name: '1st Decl. Feminine — φωνή (η)',
+    declension: '1st',
+    gender: 'feminine',
+    forms: {
+      nom: { sg: { full: 'φωνή', ending: 'ή' }, pl: { full: 'φωναί', ending: 'αί' } },
+      gen: { sg: { full: 'φωνῆς', ending: 'ῆς' }, pl: { full: 'φωνῶν', ending: 'ῶν' } },
+      dat: { sg: { full: 'φωνῇ', ending: 'ῇ' }, pl: { full: 'φωναῖς', ending: 'αῖς' } },
+      acc: { sg: { full: 'φωνήν', ending: 'ήν' }, pl: { full: 'φωνάς', ending: 'άς' } },
+      voc: { sg: { full: 'φωνή', ending: 'ή' }, pl: { full: 'φωναί', ending: 'αί' } },
+    },
+  },
+  {
     id: '1f-alpha-impure',
     name: '1st Decl. Feminine — δόξα (α-impure)',
     declension: '1st',
