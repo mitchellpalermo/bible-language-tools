@@ -1,6 +1,7 @@
 import ReaderSettingsPanel, {
   popupSettingsGroup,
 } from '@tools/shared/components/ReaderSettingsPanel';
+import { useParseFirstSession, wordKey } from '@tools/shared/parse-before-reveal';
 import { popupSettingsOf } from '@tools/shared/reader-settings';
 import { useOneTimeNotice } from '@tools/shared/use-reader-settings';
 import posthog from 'posthog-js';
@@ -14,6 +15,14 @@ import {
   saveLastPassage,
 } from '../data/morphgnt';
 import { getStudiedLemmas } from '../data/srs';
+import { logAttempts } from '../lib/attempt-log';
+import type { GNTParseItem } from '../lib/gnt-parse';
+import {
+  type ReaderParseResult,
+  readerParseConcept,
+  readerVerbAt,
+  STARTER_PASSAGES,
+} from '../lib/reader-parse';
 import {
   isReturningReader,
   type ReaderSettingKey,
@@ -24,6 +33,7 @@ import {
 import { useGreekReaderSettings } from '../lib/use-reader-settings';
 import ErrorBoundary from './ErrorBoundary';
 import { type ActiveWord, WordPopup, WordToken } from './GreekText';
+import ReaderParse from './ReaderParse';
 
 /** What the text underlines while the Studied words switch is off. */
 const NONE_STUDIED = new Set<string>();
@@ -56,15 +66,16 @@ function VerseDisplay({
   words,
   showGlosses,
   studiedLemmas,
-  activeWord,
+  askedIndex,
   onActivate,
 }: {
   verseNum: number;
   words: MorphWord[];
   showGlosses: boolean;
   studiedLemmas: Set<string>;
-  activeWord: MorphWord | null;
-  onActivate: (word: MorphWord, rect: DOMRect) => void;
+  /** The word parse-first mode is asking about in this verse, if any (#204). */
+  askedIndex: number | null;
+  onActivate: (word: MorphWord, rect: DOMRect, verseNum: number, index: number) => void;
 }) {
   return (
     <span id={`verse-${verseNum}`} className="inline">
@@ -77,7 +88,8 @@ function VerseDisplay({
           word={word}
           showGloss={showGlosses}
           studied={studiedLemmas.has(word.lemma)}
-          onActivate={onActivate}
+          highlighted={askedIndex === i}
+          onActivate={(w, rect) => onActivate(w, rect, verseNum, i)}
         />
       ))}
     </span>
@@ -104,6 +116,11 @@ function GNTReaderInner() {
     markNotice,
   });
   const showGlosses = settings.glosses;
+  // Parse first (#204): off on every visit, never stored.
+  const parseFirst = useParseFirstSession();
+  const [asking, setAsking] = useState<{ item: GNTParseItem; key: string; verse: number } | null>(
+    null,
+  );
   const [studiedLemmas] = useState<Set<string>>(() => {
     try {
       return getStudiedLemmas();
@@ -185,13 +202,57 @@ function GNTReaderInner() {
     didScrollRef.current = false;
   }, []);
 
-  const handleActivate = useCallback((word: MorphWord, rect: DOMRect) => {
-    setActiveWord((prev) => (prev?.word === word ? null : { word, rect }));
-  }, []);
+  const currentBook = books.find((b) => b.code === book);
+  const bookName = currentBook?.name ?? book;
+  const { on: parseFirstOn, isAttempted, markAttempted } = parseFirst;
+
+  const handleActivate = useCallback(
+    (word: MorphWord, rect: DOMRect, verse: number, index: number) => {
+      if (parseFirstOn) {
+        const key = wordKey(book, chapter, verse, index);
+        const words = bookData?.[String(chapter)]?.[String(verse)] ?? [];
+        const item = isAttempted(key)
+          ? null
+          : readerVerbAt(words, `${bookName} ${chapter}:${verse}`, index);
+        if (item) {
+          setActiveWord(null);
+          setAsking({ item, key, verse });
+          return;
+        }
+      }
+      setActiveWord((prev) => (prev?.word === word ? null : { word, rect }));
+    },
+    [parseFirstOn, isAttempted, book, chapter, bookName, bookData],
+  );
 
   const handleClosePopup = useCallback(() => setActiveWord(null), []);
+  const handleCloseParse = useCallback(() => setAsking(null), []);
 
-  const currentBook = books.find((b) => b.code === book);
+  const handleParseAnswer = useCallback(
+    (item: GNTParseItem, result: ReaderParseResult, shown: boolean) => {
+      if (!asking) return;
+      markAttempted(asking.key);
+      logAttempts([{ concept: readerParseConcept(item), correct: result.allCorrect }]);
+      posthog.capture('gnt_reader_parse_answered', {
+        book,
+        chapter,
+        verse: asking.verse,
+        type: item.type,
+        tense: item.tense,
+        voice: item.voice,
+        mood: item.mood,
+        correct: result.allCorrect,
+        lexical_correct: result.lexical,
+        shown,
+      });
+    },
+    [asking, markAttempted, book, chapter],
+  );
+
+  function toggleParseFirst() {
+    posthog.capture('gnt_reader_parse_first_toggled', { on: !parseFirstOn, book, chapter });
+    parseFirst.toggle();
+  }
   const chapterCount = currentBook?.chapters ?? 0;
   const chapterVerses = bookData?.[String(chapter)] ?? {};
   const verseNums = Object.keys(chapterVerses)
@@ -266,6 +327,21 @@ function GNTReaderInner() {
           </button>
         </div>
 
+        {/* Parse first (#204): per visit, so it is a toolbar toggle, not a stored setting */}
+        <button
+          type="button"
+          aria-pressed={parseFirstOn}
+          onClick={toggleParseFirst}
+          className={[
+            'px-3 py-1.5 rounded-lg text-sm border transition-colors',
+            parseFirstOn
+              ? 'border-primary bg-primary text-white'
+              : 'border-gray-200 text-text-muted hover:border-gray-300 hover:text-text',
+          ].join(' ')}
+        >
+          Parse first
+        </button>
+
         {/* Reader settings: the gloss line and the popup's lines (#290) */}
         <ReaderSettingsPanel
           groups={[
@@ -298,6 +374,34 @@ function GNTReaderInner() {
           Export PDF
         </a>
       </div>
+
+      {/* ── Parse-first note and starter chapters (#204) ───────────────────── */}
+      {parseFirstOn && (
+        <div
+          className="mb-5 rounded-lg border border-gray-200 bg-bg-card px-4 py-3 text-sm text-text-muted space-y-1"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <p>Tap a verb to parse it before you see its parsing. Other words open as usual.</p>
+          <p>
+            Good first chapters:{' '}
+            {STARTER_PASSAGES.map((p, i) => (
+              <span key={p.label}>
+                {i > 0 && ' · '}
+                <button
+                  type="button"
+                  className="text-primary underline underline-offset-2 hover:opacity-80"
+                  onClick={() => {
+                    setBook(p.book);
+                    setChapter(p.chapter);
+                  }}
+                >
+                  {p.label}
+                </button>
+              </span>
+            ))}
+          </p>
+        </div>
+      )}
 
       {/* ── Chapter heading ────────────────────────────────────────────────── */}
       {currentBook && (
@@ -333,7 +437,7 @@ function GNTReaderInner() {
               words={chapterVerses[String(v)] ?? []}
               showGlosses={showGlosses}
               studiedLemmas={settings.studied ? studiedLemmas : NONE_STUDIED}
-              activeWord={activeWord?.word ?? null}
+              askedIndex={asking?.verse === v ? asking.item.wordIndex : null}
               onActivate={handleActivate}
             />
           ))}
@@ -348,6 +452,16 @@ function GNTReaderInner() {
           </span>{' '}
           = word you've studied in Flashcards
         </p>
+      )}
+
+      {/* ── Parse first: the question, then the reveal (#204) ──────────────── */}
+      {asking && (
+        <ReaderParse
+          key={asking.key}
+          item={asking.item}
+          onAnswer={handleParseAnswer}
+          onClose={handleCloseParse}
+        />
       )}
 
       {/* ── Word popup ────────────────────────────────────────────────────── */}
