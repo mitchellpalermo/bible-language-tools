@@ -127,7 +127,12 @@ describe('GNTReader parse first', () => {
     expect(q.getByText(/Not quite/)).toBeInTheDocument();
     expect(q.getByText('λεγο')).toBeInTheDocument();
     expect(q.getAllByText('εἰμί').length).toBeGreaterThan(0);
-    expect(loadAttempts()[0]).toMatchObject({ correct: false });
+    // The log records the parse, which was right; the endings are what Today's drill ranks.
+    expect(loadAttempts()[0]).toMatchObject({ correct: true });
+    expect(posthog.capture).toHaveBeenCalledWith(
+      'gnt_reader_parse_answered',
+      expect.objectContaining({ correct: false, lexical_correct: false }),
+    );
   });
 
   it('"Show me" reveals the parsing and counts as a miss', async () => {

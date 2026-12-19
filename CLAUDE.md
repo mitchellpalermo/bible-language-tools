@@ -331,6 +331,9 @@ each app's own parse-drill screens.
   miss), it opens the ordinary popup from then on. Closed unanswered, it asks
   again on the next tap.
 - **Words that are not verbs open the popup as usual.**
+- **Misses feed the app's parse drill in Today's Session**, not vocabulary
+  review (Mitch's pick, Dec 2026): greek.tools ranks the drill's kinds of form
+  by reader answers too. hebrew.tools' #191 should follow the same rule.
 
 ### The paradigm ladder
 

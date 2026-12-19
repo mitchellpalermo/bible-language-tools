@@ -68,10 +68,20 @@ describe('gradeReaderAnswer', () => {
 
   it('is all correct only with the parse and the lexical form', () => {
     const right = gradeReaderAnswer(item, { ...emptyReaderAnswer(), ...parse, lexical: 'ειμι' });
-    expect(right).toMatchObject({ allCorrect: true, lexical: true, tense: true });
+    expect(right).toMatchObject({
+      allCorrect: true,
+      parseCorrect: true,
+      lexical: true,
+      tense: true,
+    });
 
     const noLexical = gradeReaderAnswer(item, { ...emptyReaderAnswer(), ...parse });
-    expect(noLexical).toMatchObject({ allCorrect: false, lexical: false, tense: true });
+    expect(noLexical).toMatchObject({
+      allCorrect: false,
+      parseCorrect: true,
+      lexical: false,
+      tense: true,
+    });
 
     const wrongTense = gradeReaderAnswer(item, {
       ...emptyReaderAnswer(),
@@ -79,7 +89,12 @@ describe('gradeReaderAnswer', () => {
       tense: 'aorist',
       lexical: 'ειμι',
     });
-    expect(wrongTense).toMatchObject({ allCorrect: false, lexical: true, tense: false });
+    expect(wrongTense).toMatchObject({
+      allCorrect: false,
+      parseCorrect: false,
+      lexical: true,
+      tense: false,
+    });
   });
 });
 

@@ -23,6 +23,8 @@ export interface ReaderParseAnswer extends GNTParseAnswer {
 
 export interface ReaderParseResult extends GNTParseResult {
   lexical: boolean;
+  /** The parse alone, without the lexical form: what the attempt log records. */
+  parseCorrect: boolean;
 }
 
 export function emptyReaderAnswer(): ReaderParseAnswer {
@@ -50,7 +52,12 @@ export function gradeReaderAnswer(
 ): ReaderParseResult {
   const parse = gradeGNTAnswer(item, answer);
   const lexical = gradeLexicalForm(answer.lexical, item.lemma);
-  return { ...parse, lexical, allCorrect: parse.allCorrect && lexical };
+  return {
+    ...parse,
+    lexical,
+    parseCorrect: parse.allCorrect,
+    allCorrect: parse.allCorrect && lexical,
+  };
 }
 
 /**
@@ -68,9 +75,10 @@ export function readerVerbAt(
 
 /**
  * The attempt-log concept for a verb parsed in the reader: its tense, voice
- * and mood, under its own namespace, as `/daily` does (`parse/daily/`), so
- * Today's drill (which reads `parse/paradigm/`) is unchanged by this alone.
- * Stable: do not rename.
+ * and mood, under its own namespace. Today's parse drill reads it beside its
+ * own answers (`parseFormAccuracy`), so a reader miss moves that kind of form
+ * forward there. The entry records the parse alone (`parseCorrect`): a wrong
+ * lexical form says nothing about the endings. Stable: do not rename.
  */
 export function readerParseConcept(item: { tense: string; voice: string; mood: string }): string {
   return `parse/reader/${item.tense}-${item.voice}-${item.mood}`;

@@ -232,7 +232,7 @@ function GNTReaderInner() {
     (item: GNTParseItem, result: ReaderParseResult, shown: boolean) => {
       if (!asking) return;
       markAttempted(asking.key);
-      logAttempts([{ concept: readerParseConcept(item), correct: result.allCorrect }]);
+      logAttempts([{ concept: readerParseConcept(item), correct: result.parseCorrect }]);
       posthog.capture('gnt_reader_parse_answered', {
         book,
         chapter,
