@@ -16,6 +16,11 @@
 //   through the parse drill, which asks first about the kinds of form the
 //   attempt log says the student misses (`parseWeakness`), and through a hint
 //   on the plan and the summary naming the focus passage parsed worst.
+// - **Verbs parsed in the reader count toward that ranking** (#204, Mitch's
+//   pick): a miss on a present middle indicative in John 1 moves the drill's
+//   present middle indicatives forward. Answers on /daily do not, until that
+//   is decided on its own. Reader forms the drill has no kind for (pluperfect,
+//   optative, participles, infinitives) are logged and rank nothing.
 // - **The drill rotates by day** among the drills that exist
 //   (`DRILL_PROVIDERS`). A drill with a provider is in the rotation; one
 //   without is not, so the ladder joins by adding one entry and nothing else.
@@ -35,7 +40,7 @@ import {
 import type { FocusPassage, ParseHistory } from '../data/focusPassages';
 import { daysFromNow, isDue, normalizeKey, type SRSCard } from '../data/srs';
 import { type VocabWord, vocabulary } from '../data/vocabulary-all';
-import { parseConcept, parseFormConcept, parseHistoryAsAttempts } from './parse-attempts';
+import { parseConcept, parseHistoryAsAttempts } from './parse-attempts';
 import { buildSession, DEFAULT_PARSE_SETTINGS, type ParseItem } from './verb-parse';
 
 type Store = Record<string, SRSCard>;
@@ -120,17 +125,54 @@ export function vocabCandidates(store: Store): Candidate<TodayItem>[] {
 
 // ─── Parse history ────────────────────────────────────────────────────────────
 
-/** Accuracy per kind of form (tense-voice-mood) from the attempt log. */
+/** The attempt-log namespaces whose answers rank the parse drill's kinds of form. */
+const RANKED_PARSE_PREFIXES = ['parse/paradigm/', 'parse/reader/'] as const;
+
+/** Tenses whose middle and passive forms are one form, so one kind. */
+const MID_PASS_TENSES = new Set(['present', 'imperfect', 'perfect']);
+
+/**
+ * The kind of form an answer is about, as the drill and the reader both name
+ * it. Where middle and passive are one form (present, imperfect, perfect), the
+ * two voices are one kind: the reader takes MorphGNT's voice (an ἔρχεται is
+ * "middle", a λέγεται "passive"), the drill's λύω paradigm calls the same
+ * endings middle, passive or middle/passive by table, and the student is
+ * learning one set of endings either way.
+ */
+export function parseKind(item: { tense: string; voice: string; mood: string }): string {
+  const voice =
+    MID_PASS_TENSES.has(item.tense) && item.voice !== 'active' ? 'mid-pass' : item.voice;
+  return `${item.tense}-${voice}-${item.mood}`;
+}
+
+/** The kind an attempt-log concept names, or null when it does not rank the drill. */
+function rankedKindOf(concept: string): string | null {
+  const prefix = RANKED_PARSE_PREFIXES.find((p) => concept.startsWith(p));
+  if (!prefix) return null;
+  const parts = concept.slice(prefix.length).split('-');
+  if (parts.length < 3) return null;
+  return parseKind({
+    tense: parts[0],
+    voice: parts.slice(1, -1).join('-'),
+    mood: parts[parts.length - 1],
+  });
+}
+
+/**
+ * Accuracy per kind of form (tense-voice-mood, `parseKind`) from the attempt
+ * log: the drill's own answers and verbs parsed in the reader.
+ */
 export function parseFormAccuracy(
   attempts: readonly Attempt[],
 ): Map<string, { correct: number; total: number }> {
   const out = new Map<string, { correct: number; total: number }>();
   for (const a of attempts) {
-    if (!a.concept.startsWith('parse/paradigm/')) continue;
-    const tally = out.get(a.concept) ?? { correct: 0, total: 0 };
+    const kind = rankedKindOf(a.concept);
+    if (!kind) continue;
+    const tally = out.get(kind) ?? { correct: 0, total: 0 };
     tally.total++;
     if (a.correct) tally.correct++;
-    out.set(a.concept, tally);
+    out.set(kind, tally);
   }
   return out;
 }
@@ -144,7 +186,7 @@ export function parseWeakness(
   item: Pick<ParseItem, 'tense' | 'voice' | 'mood'>,
   accuracy: ReturnType<typeof parseFormAccuracy>,
 ): number {
-  const tally = accuracy.get(parseFormConcept(item));
+  const tally = accuracy.get(parseKind(item));
   if (!tally || tally.total < MIN_WEAK_ATTEMPTS) return WEAK_ACCURACY;
   return tally.correct / tally.total;
 }

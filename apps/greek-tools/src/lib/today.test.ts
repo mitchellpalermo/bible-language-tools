@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { FocusPassage } from '../data/focusPassages';
 import { daysFromNow, type SRSCard } from '../data/srs';
 import { vocabulary } from '../data/vocabulary-all';
-import { parseConcept, parseFormConcept } from './parse-attempts';
+import { dailyParseConcept, parseConcept, parseFormConcept } from './parse-attempts';
+import { readerParseConcept } from './reader-parse';
 import {
   BUDGET_KEY,
   buildGreekPlan,
@@ -16,6 +17,7 @@ import {
   dueTomorrow,
   loadBudget,
   parseFormAccuracy,
+  parseKind,
   parseWeakness,
   rankParseItems,
   SECONDS,
@@ -89,8 +91,36 @@ describe('parse history as the log sees it', () => {
       attempt(parseFormConcept(item), false),
       attempt(parseConcept('passage-1'), false),
     ]);
-    expect(acc.get(parseFormConcept(item))).toEqual({ correct: 1, total: 2 });
+    expect(acc.get(parseKind(item))).toEqual({ correct: 1, total: 2 });
     expect(acc.size).toBe(1);
+  });
+
+  it("counts verbs parsed in the reader with the drill's own answers, but not /daily", () => {
+    const acc = parseFormAccuracy([
+      attempt(parseFormConcept(item), true),
+      attempt(readerParseConcept(item), false),
+      attempt(dailyParseConcept(item), false),
+    ]);
+    expect(acc.get(parseKind(item))).toEqual({ correct: 1, total: 2 });
+  });
+
+  it('treats middle and passive as one kind where they are one form', () => {
+    // The drill's λύω table is "middle" in the present indicative; MorphGNT
+    // calls a λέγεται passive. Same endings, same kind.
+    expect(parseKind({ tense: 'present', voice: 'passive', mood: 'indicative' })).toBe(
+      parseKind({ tense: 'present', voice: 'middle', mood: 'indicative' }),
+    );
+    expect(parseKind({ tense: 'perfect', voice: 'middle', mood: 'indicative' })).toBe(
+      parseKind({ tense: 'perfect', voice: 'mid-pass', mood: 'indicative' }),
+    );
+    // Aorist and future middles and passives are different forms.
+    expect(parseKind({ tense: 'aorist', voice: 'passive', mood: 'indicative' })).not.toBe(
+      parseKind({ tense: 'aorist', voice: 'middle', mood: 'indicative' }),
+    );
+    // Active stays active.
+    expect(parseKind({ tense: 'present', voice: 'active', mood: 'indicative' })).toBe(
+      'present-active-indicative',
+    );
   });
 
   it('calls a kind weak only after enough answers, and leaves unseen ones in the middle', () => {
@@ -113,6 +143,26 @@ describe('parse history as the log sees it', () => {
     const ranked = rankParseItems(pool, log);
     expect(parseFormConcept(ranked[0])).toBe(parseFormConcept(target));
     expect(ranked).toHaveLength(pool.length);
+  });
+
+  it('moves a kind forward on misses in the reader', () => {
+    const pool = buildSession(DEFAULT_PARSE_SETTINGS, Number.MAX_SAFE_INTEGER);
+    const target = pool.find((i) => i.tense === 'present' && i.voice === 'middle');
+    if (!target) throw new Error('the drill has a present middle table');
+    // A passive-coded present indicative from the GNT, missed three times.
+    const log = Array.from({ length: 3 }, () =>
+      attempt(readerParseConcept({ tense: 'present', voice: 'passive', mood: target.mood }), false),
+    );
+    const ranked = rankParseItems(pool, log);
+    expect(parseKind(ranked[0])).toBe(parseKind(target));
+  });
+
+  it('ignores reader forms the drill has no kind for', () => {
+    const pool = buildSession(DEFAULT_PARSE_SETTINGS, Number.MAX_SAFE_INTEGER);
+    const log = Array.from({ length: 3 }, () =>
+      attempt(readerParseConcept({ tense: 'aorist', voice: 'active', mood: 'optative' }), false),
+    );
+    expect(rankParseItems(pool, log)).toEqual(pool);
   });
 });
 

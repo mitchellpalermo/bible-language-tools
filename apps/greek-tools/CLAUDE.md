@@ -311,6 +311,33 @@ the repo CLAUDE.md, "Decks built from the text"; what is here:
 - **The picker shows only while a sourced deck that spans chapters is on**, and
   only once its book has loaded.
 
+## Parse first in the reader (#204)
+
+The **Parse first** toggle in the GNT reader's toolbar asks a tapped verb's
+parsing before the popup shows it. The shared flow is described in the repo
+CLAUDE.md ("Parse first in the reader"). What is Greek:
+
+| File | What it owns |
+|---|---|
+| `src/lib/reader-parse.ts` | The lexical-form field and its grading, `readerVerbAt`, the attempt-log concept, the starter chapters |
+| `src/components/ReaderParse.tsx` | `GNTParseQuestion` and `GNTFeedback` (the /parse/gnt screens) plus the lexical form, in the shared dialog |
+| `src/components/GreekAnswerInput.tsx` | The Beta Code text box, moved out of `ParadigmQuiz` so the lexical form can use it |
+
+- **The parse is graded by `gradeGNTAnswer`**, so the #46 syncretisms and the
+  middle/passive rule apply exactly as on /parse/gnt. No second parser.
+- **The lexical form is compared on letters only**: accents and breathings are
+  not marked, final sigma is applied, and blank is a miss. MorphGNT's lemma is
+  the key. It counts toward "all correct".
+- **Every answer is logged** as `parse/reader/<tense>-<voice>-<mood>` and sends
+  `gnt_reader_parse_answered`; `gnt_reader_parse_first_toggled` marks the
+  switch. Stable: do not rename. The log entry records the parse alone
+  (`parseCorrect`), not the lexical form: it says which endings the student
+  knows.
+- **Misses feed Today's parse drill** (Mitch's pick on #204, Dec 2026): the drill
+  ranks its kinds of form by the reader's answers beside its own (see "Today's
+  Session"). They do not go to vocabulary review, and `/daily`'s answers still
+  rank nothing.
+
 ## Parse history and the shared attempt log (#209)
 
 Parse history is a per-passage `{ correct, total }` pair (`greek-tools-focus-parse-v1`),
@@ -385,9 +412,15 @@ the summary card and the study streak are shared (`@tools/shared/today`,
 - **Parse history has no due date**, so it is never a tier. It enters two ways:
   the parse drill asks about the tense-voice-mood kinds the attempt log says are
   missed (`parse/paradigm/<tense>-<voice>-<mood>`, written by the drill through
-  `logAttempts`), and the plan and summary name the focus passage parsed worst
+  `logAttempts`, and `parse/reader/...` from the reader's Parse first, #204), and
+  the plan and summary name the focus passage parsed worst
   (`weakestPassage`, reading old totals through `parseHistoryAsAttempts`).
   Passage answers cannot be mapped to a kind of form, so they only feed the hint.
+  A kind is `parseKind`: where middle and passive are one form (present,
+  imperfect, perfect) they are one kind, because MorphGNT calls a λέγεται
+  passive while the λύω tables call the same endings middle or middle/passive.
+  Reader forms the drill has no table for (pluperfect, optative, participles,
+  infinitives) are logged and rank nothing.
 - **The drill rotates by day among `DRILL_PROVIDERS`**: the parse quiz and a mixed
   review (learned words that are not due, answered Missed / Got it, never
   scheduled). **The seam for the ladder (#199):** add a `ladder` provider, a
