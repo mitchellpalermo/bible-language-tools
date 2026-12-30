@@ -73,11 +73,12 @@ A reference table of the full SBL scheme is included on the page. Use the **Copy
 
 ### Grammar Reference
 
-An interactive reference covering the major paradigms of Koine Greek, organized into eight sections:
+An interactive reference covering the major paradigms of Koine Greek, organized into these sections:
 
 - **Nouns** — 1st, 2nd, and 3rd declension paradigms with articles
 - **Adjectives** — 2-1-2 and 3-1-3 patterns
 - **Verbs** — Present, Imperfect, Future, Aorist, Perfect, and Pluperfect across Active, Middle, and Passive voices in Indicative, Subjunctive, and Imperative moods
+- **εἰμί** — Every tense and mood of "I am" in one grid, with its infinitives and participle, and the words it is easily confused with
 - **Contract Verbs** — Contraction rules and paradigms for α, ε, and ο stems
 - **Liquid Verbs** — Future and Aorist patterns with comparison to standard forms
 - **Pronouns** — 1st, 2nd, and 3rd person with gendered forms

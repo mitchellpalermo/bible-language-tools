@@ -336,6 +336,18 @@ device-local until #200 adds the account endpoint.
   streak is `createDailyStreak`. Decks, focus passages and parse-history totals
   are greek-only merges with no shared counterpart.
 
+## The εἰμί grid on `/grammar`
+
+`/grammar#eimi` shows every tense and mood of εἰμί at once (`src/data/eimi.ts`,
+`components/grammar/EimiSection.tsx`). The point is one place with nothing to
+select, so do not put it behind the λύω grid's mood tabs.
+
+- **It is not in `verbParadigms`.** The paradigm quiz and the parse quizzes build
+  their tables from that list and treat it as λύω. Quizzing εἰμί is a separate
+  decision.
+- **Every form is looked up in the Greek New Testament** by its parse
+  (`eimi.test.ts`). The one unattested form is the imperative ἔστε.
+
 ## The paradigm ladder (#199)
 
 The **Ladder** tab on `/paradigms` orders 24 tables by difficulty — the article,

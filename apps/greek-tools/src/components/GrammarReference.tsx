@@ -1,7 +1,7 @@
 /**
  * GrammarReference — interactive grammar paradigm reference for Koine Greek.
  *
- * Sections: Nouns · Adjectives · Verbs · Contract Verbs · Liquid Verbs · Participles · Pronouns · Prepositions · Accent Rules
+ * Sections: Nouns · Adjectives · Verbs · εἰμί · Contract Verbs · Liquid Verbs · Participles · Pronouns · Prepositions · Accent Rules
  *
  * Features:
  * - Sticky sidebar navigation (desktop) / horizontal scroll nav (mobile)
@@ -54,6 +54,7 @@ import ErrorBoundary from './ErrorBoundary';
 import {
   AdjParadigmCard,
   DescriptionBar,
+  EimiSection,
   EndingsToggle,
   GenderedPronounCard,
   ParadigmHeading,
@@ -71,6 +72,7 @@ const NAV_SECTIONS = [
   { id: 'nouns', label: 'Nouns', shortLabel: 'Nouns' },
   { id: 'adjectives', label: 'Adjectives', shortLabel: 'Adj' },
   { id: 'verbs', label: 'Verbs', shortLabel: 'Verbs' },
+  { id: 'eimi', label: 'εἰμί (I am)', shortLabel: 'εἰμί' },
   { id: 'contract-verbs', label: 'Contract Verbs', shortLabel: 'Contract' },
   { id: 'liquid-verbs', label: 'Liquid Verbs', shortLabel: 'Liquid' },
   { id: 'mi-verbs', label: 'μι-Verbs', shortLabel: 'μι-Verbs' },
@@ -85,6 +87,7 @@ const PARADIGM_NAV = NAV_SECTIONS.filter((s) =>
     'nouns',
     'adjectives',
     'verbs',
+    'eimi',
     'contract-verbs',
     'liquid-verbs',
     'mi-verbs',
@@ -1555,7 +1558,7 @@ function GrammarReferenceInner() {
                 e.preventDefault();
                 handleNavClick(s.id);
               }}
-              className="block px-3 py-2 rounded-lg text-sm transition-colors font-medium"
+              className={`block px-3 py-2 rounded-lg text-sm transition-colors font-medium ${s.id === 'eimi' ? 'font-greek' : ''}`}
               style={
                 activeSection === s.id
                   ? { background: 'rgba(30,58,95,0.1)', color: 'var(--color-primary)' }
@@ -1588,7 +1591,7 @@ function GrammarReferenceInner() {
               >
                 {group}
               </span>
-              <div className="flex gap-1 mt-0.5">
+              <div className="flex gap-1 mt-0.5 overflow-x-auto">
                 {items.map((s) => (
                   <a
                     key={s.id}
@@ -1597,7 +1600,7 @@ function GrammarReferenceInner() {
                       e.preventDefault();
                       handleNavClick(s.id);
                     }}
-                    className="px-2.5 py-1 rounded-full text-xs font-medium transition-colors whitespace-nowrap"
+                    className={`px-2.5 py-1 rounded-full text-xs font-medium transition-colors whitespace-nowrap ${s.id === 'eimi' ? 'font-greek' : ''}`}
                     style={
                       activeSection === s.id
                         ? { background: 'var(--color-primary)', color: '#fff' }
@@ -1642,6 +1645,9 @@ function GrammarReferenceInner() {
 
         {/* Verbs */}
         <VerbSection />
+
+        {/* εἰμί */}
+        <EimiSection />
 
         {/* Contract Verbs */}
         <ContractVerbsSection />

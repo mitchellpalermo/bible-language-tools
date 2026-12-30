@@ -1,5 +1,6 @@
 export { default as AdjParadigmCard } from './AdjParadigmCard';
 export { default as DescriptionBar } from './DescriptionBar';
+export { default as EimiSection } from './EimiSection';
 export { default as EndingsToggle } from './EndingsToggle';
 export { default as GenderedPronounCard } from './GenderedPronounCard';
 export { default as NumberToggle } from './NumberToggle';
